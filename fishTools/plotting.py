@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+import matplotlib.pyplot as plt
+import numpy as np
+import math
+import seaborn as sns
+
+def plotParams(axes, qRange, fitParams, logLog = False, **kwargs):
+    """
+    Plots the fit parameters of a sum of 2 exponential fit.
+
+    Parameters:
+        axes: Three axis objects one which to plot.
+        qRange: Range of q values which may be mode numbers or wavevectors
+        fitParams: fitting parameters
+    Returns:
+        axes for further manipulation
+    """
+    parameterNames = [r"$R_1$", r"$R_2$", r"I", r"$\omega_1$", r"$\lambda_1$", r"$\omega_2$", r"$\lambda_2$"]
+    colors = ['b', 'r', 'y']
+
+    ax = axes.flat[0]
+    lR1 = ax.scatter(qRange, fitParams[:,0], color=colors[0], label=parameterNames[0])
+    lR2 = ax.scatter(qRange, fitParams[:,1], color=colors[1], label=parameterNames[1])
+    lI = ax.scatter(qRange, fitParams[:,2], color=colors[2], label=parameterNames[2])
+    ax.legend(scatterpoints=1, loc='upper right')
+
+    ax = axes.flat[1]
+    lom1 = ax.scatter(qRange, fitParams[:,3], color=colors[0], label=parameterNames[3])
+    lom2 = ax.scatter(qRange, fitParams[:,5], color=colors[1], label=parameterNames[5])
+    ax.legend(scatterpoints=1, loc='upper left')
+
+    ax = axes.flat[2]
+    llam1 = ax.scatter(qRange, fitParams[:,4], color=colors[0], label=parameterNames[4])
+    llam2 = ax.scatter(qRange, fitParams[:,6], color=colors[1], label=parameterNames[6])
+    ax.legend(scatterpoints=1, loc='upper left')
+
+    for k, val in kwargs.items():
+        if k == "xlabel":
+            for outerind, ax in enumerate(axes.flat):
+                ax.set_xlabel(val)
+    return axes
+
+def plotAutocorrelation(ax, tSequence, correlation, fittedTime = None, fitter = None, pointsToPlot = None, **kwargs):
+    # I should put pointsToPlot default to 1000
+    """
+    Plots a single autocorrelation(t) array along with possible fits
+
+    Parameters:
+        ax: axis object on which to plot
+        tSequence: np array of time points to be plotted on x axis
+        correlation: complex-valued np array
+        fittedTime: The point of time until which sequence was taken to be fitted
+        pointsToPlot: Since correlation can be a very dense np array, we skip every pointsToPlot number of points making plotting faster without visible changes to plot.
+    Returns:
+        axis object for further manipulation
+    """
+    if pointsToPlot is not None:
+        n = math.ceil(len(tSequence)/pointsToPlot)
+        tSequence = tSequence[::n]
+        correlation = correlation[::n]
+        fitter = fitter[::n]
+        if fittedTime is not None:
+            fittedTime = int(fittedTime/n)
+
+    if "deviations" in kwargs.keys():
+        labelR = "Real part ±1 Std Dev of real part"
+        labelI = "Imag part ±1 Std Dev of imag part"
+    else:
+        labelR = "Real part"
+        labelI = "Imag part"
+    ax.plot(tSequence, np.real(correlation), color='blue', label= labelR)
+    ax.plot(tSequence, np.imag(correlation), color='red', label=labelI)
+    if fitter is not None:
+        ax.plot(tSequence, np.real(fitter), color='green', linestyle='--', label="Real fit")
+        ax.plot(tSequence, np.imag(fitter), color='orange', linestyle='--', label="Imag fit")
+        if fittedTime is not None:
+            ax.axvline(tSequence[int(fittedTime)], color='green', alpha =.8,  lw=1.)
+    ax.legend()
+    
+    for k, val in kwargs.items():
+        if k == "xlabel":
+            ax.set_xlabel(val)
+        if k == "ylabel":
+            ax.set_ylabel(val)
+        if k == "title":
+            ax.set_title(val)
+        if k == "deviations":
+            if pointsToPlot is not None:
+                val = val[::n]
+            ax.fill_between(tSequence, correlation.real - val.real, correlation.real + val.real, color="b", alpha=0.1, label="±1 Std Dev of real part")
+            ax.fill_between(tSequence, correlation.imag - val.imag, correlation.imag + val.imag, color="r", alpha=0.1, label="±1 Std Dev of imag part")
+        if k == "verticalLines": #plot vertical lines
+            for xPoint, style in val:
+                ax.axvline(xPoint, **style)
+    return ax
+
+def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitters = None, plotUntils = None, pointsToPlot = None, deviations = None, **kwargs):
+    """
+    Plots many autocorrelation(t) arrays along with possible fits
+
+    Parameters:
+        axes: list of axis objects on which to plot
+        See definition of plotAutocorrelation for more
+    Returns:
+        axes objects for further manipulation
+    """
+    for i, ax in enumerate(axes):
+
+        if i >= correlations.shape[0]: #we were given more axes than we have data
+            break
+        end = -1 #temporary value of plotUntil
+        k2 = kwargs.copy()
+
+        if plotUntils is not None:
+            end = plotUntils[i]
+        if deviations is not None: #add deviations to the dict to be passed
+            k2["deviations"] = deviations[i][:end]
+        if fittedTimes is None or fitters is None:
+            ax = plotAutocorrelation(ax, tSequence[:end], correlations[i][:end], pointsToPlot, **k2)
+        else:
+            ax = plotAutocorrelation(ax, tSequence[:end], correlations[i][:end], fittedTimes[i], fitters[i][:end], pointsToPlot, **k2)
+
+    return axes
+
+def plotDispersion(ax, dispersion, frequenciesSorted, **kwargs):
+
+    tMax = dispersion.shape[0] #ie the total number of iterations
+    sns.heatmap(dispersion, cmap="plasma", cbar=True, ax=ax) #inferno and plasma is also a good choice
+
+    d = 30 # yRange would be -tMax//d to tMax//d
+    mid = tMax // 2
+    indices =  [mid, mid + tMax // d, mid - tMax // d, mid + tMax // (2*d), mid - tMax//(2*d)]
+    y_labels = [f"{label:.2f}" for label in frequenciesSorted[indices]]
+    ax.set_yticks(ticks = indices, labels = y_labels)
+    plt.ylim(tMax//2 - tMax//d, tMax//2 + tMax//d)
+
+    for k, val in kwargs.items():
+        if k == "xlabel":
+            ax.set_xlabel(val)
+        if k == "ylabel":
+            ax.set_ylabel(val)
+        if k == "title":
+            ax.set_title(val)
+    return ax
+
+def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, **kwargs):
+
+    tMax = len(dispersionSlice) #ie the total number of iterations
+    ax.plot(dispersionSlice)
+
+    peakCenter = np.argmax(dispersionSlice)
+    peak = np.max(dispersionSlice)
+
+    for i in range(tMax):
+        if dispersionSlice[i] > 0.001*peak:
+            break
+    start = i
+
+    for i in range(tMax):
+        if dispersionSlice[-i] > 0.001*peak:
+            break
+    end = tMax - i
+
+    indices =[start, (start + peakCenter) // 2, peakCenter, (peakCenter + end) // 2, end]
+    y_labels = [f"{label:.2e}" for label in frequenciesSorted[indices]]
+    ax.set_xticks(ticks = indices, labels = y_labels)
+    plt.xlim(start, end)
+
+    for k, val in kwargs.items():
+        if k == "xlabel":
+            ax.set_xlabel(val)
+        if k == "ylabel":
+            ax.set_ylabel(val)
+        if k == "title":
+            ax.set_title(val)
+    return ax
