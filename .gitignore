@@ -1,1 +1,8 @@
 ._*
+*.pyc
+sde/.DS_Store
+.DS_Store
+.vscode/settings.json
+.env
+sde/BVP/*
+
