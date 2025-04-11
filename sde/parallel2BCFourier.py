@@ -9,9 +9,6 @@ import pickle
 from sys import platform #(linux ou mac="darwin")
 
 import init_phycalc
-from fishTools.correlation import timeCorrelation
-from fishTools.plotting import plotParams, plotAutocorrelation
-from fishTools.fitting import getFit, processParameters
 import csv
 
 import os
@@ -54,13 +51,11 @@ def computeBC(params): #computes with new bc
     problem.add_equation("n(y=-Ly) = 0")
 
     f['g'] = noise()
-    solver = problem.build_solver()  # 4th order Runge-Kutta
+    solver = problem.build_solver()
     solver.solve()
 
     # y_plot = ybasis.global_grid(dist, scale=1).ravel()
     rg = r.allgather_data('g')
-
-    # print(f"Difference bw the two layers is {abs(rg[-1] - rg[-2]):.2e}")
     layerDiff = abs(rg[-1] - rg[-2])
     h = rg[-1]/S
     return (h, layerDiff)
@@ -103,8 +98,7 @@ v0 = 1.0
 beta = -0.2
 gamma = 4.
 
-q = 0.09
-omega = 0.5
+q = 0.01
 S = 1j*beta*q - gamma*q**2
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -112,45 +106,48 @@ folder = os.path.join(current_dir, 'BVP/')
 fileName = rf'q{q:.4f}'
 # folder = 'BVP/'
 
-omValues = 80
+omValues = 8
 if __name__ == "__main__":
     om1P, om1N, om2P, om2N, qy1, qy2 = theoryCalcs()
 
     print(f"Penetration depth is {1/(qy1*q*q):.2f} and {1/(qy2*q*q):.2f}")
     print(f"Frequency at {(om1P*q):.2f} and {(om1N*q):.2f}")
 
-    Ly = 12*max(1/(qy1*q*q), 1/(qy2*q*q))
-
-    params = (ll,v1,K,D,v0,beta,gamma,S,q,Ly,)
+    
     omegas = np.linspace(0.7*om1N*q, 1.2*om1P*q, omValues)
 
-    ensembleArray = np.arange(numRealizations)
-    means = np.zeros(omValues)
-    stds = np.zeros(omValues)
-    for j, omega in enumerate(omegas):
-        paramArray = [params]*numRealizations
-        for i in range(numRealizations):
-            paramArray[i] = paramArray[i] + (omega, i+1,) # append integers as the seed for pseudo random generators
-        # Create a pool of processes
-        with Pool(processes = nProcesses) as pool:
-            results = pool.map(computeBC, paramArray) # Map the function to the array elements
-        h_Ensemble, layerDiffs = zip(*results)
-        print(f"Difference bw the two layers is {np.max(layerDiffs):.2e}")
-        h_Ensemble = np.array(h_Ensemble)
-        correlations = np.abs(h_Ensemble)**2
-        means[j] = np.mean(correlations, axis=0)
-        stds[j] = np.std(correlations, axis=0)
-    
     plt.figure(constrained_layout=True, figsize=(8.0, 4.5))
-    plt.title(rf"Dispersion plot with $q={q}$ and theoretical dispersion peaks at $\omega =$ {om1P*q:.2f} and {om1N*q:.2f}")
+    plt.title(rf"Dispersion plot with $q={q}$ and theoretical dispersion peaks at $\omega =$ {om1P*q:.4f} and {om1N*q:.4f}")
     plt.xlabel(r"$\omega$")
     plt.ylabel(r"$\langle |h(q,\omega)|^2 \rangle$")
-    plt.plot(omegas, means, 'o-', label=r"$\langle |h(q,\omega)|^2 \rangle$")
-    plt.fill_between(omegas, means - stds, means + stds, color="b", alpha=0.1, label="±1 Std Dev")
     plt.axvline(om1P*q, color='gray', linestyle='--')
     plt.axvline(om1N*q, color='gray', linestyle='--')
+
+    for lengthFactor in [10,15,20]:
+        Ly = lengthFactor*max(1/(qy1*q*q), 1/(qy2*q*q))
+        params = (ll,v1,K,D,v0,beta,gamma,S,q,Ly,)
+    
+        means = np.zeros(omValues)
+        stds = np.zeros(omValues)
+        for j, omega in enumerate(omegas):
+            paramArray = [params]*numRealizations
+            for i in range(numRealizations):
+                paramArray[i] = paramArray[i] + (omega, i+1,) # append integers as the seed for pseudo random generators
+            # Create a pool of processes
+            with Pool(processes = nProcesses) as pool:
+                results = pool.map(computeBC, paramArray) # Map the function to the array elements
+            h_Ensemble, layerDiffs = zip(*results)
+            print(f"Difference bw the two layers is {np.max(layerDiffs):.2e}")
+            h_Ensemble = np.array(h_Ensemble)
+            correlations = np.abs(h_Ensemble)**2
+            means[j] = np.mean(correlations, axis=0)
+            stds[j] = np.std(correlations, axis=0)
+    
+    
+        plt.plot(omegas, means, 'o-', label=rf"$\langle |h(q,\omega)|^2 \rangle$, L={lengthFactor}")
+        plt.fill_between(omegas, means - stds, means + stds, alpha=0.1, label=rf"±1 Std Dev, L={lengthFactor}")
     plt.legend()
-    plt.savefig(rf'{folder}dispersion_{fileName}.png')
+    # plt.savefig(rf'{folder}dispersion_{fileName}.png')
     plt.show()
     
     """
