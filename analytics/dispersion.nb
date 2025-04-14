@@ -11254,7 +11254,7 @@ Cell[BoxData["ComplexInfinity"], "Output",
 }, Open  ]]
 },
 WindowSize->{1655, 1207},
-WindowMargins->{{Automatic, -1773}, {Automatic, 191}},
+WindowMargins->{{Automatic, -1985}, {Automatic, 194}},
 FrontEndVersion->"14.2 for Mac OS X ARM (64-bit) (December 26, 2024)",
 StyleDefinitions->"Default.nb",
 ExpressionUUID->"e61d7620-45c5-47eb-b665-3ff25f47c3ff"

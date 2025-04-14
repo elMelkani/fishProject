@@ -5,3 +5,4 @@ sde/.DS_Store
 .vscode/settings.json
 .env
 sde/BVP/*
+*.csv
