@@ -81,14 +81,6 @@ dealias = 1
 
 sigma = 1.0
 
-saveFile = True
-if platform == 'darwin': #mac
-    numRealizations = 8
-    nProcesses = min(numRealizations, 8)
-else:
-    numRealizations = 50
-    nProcesses = min(numRealizations, 25)
-    saveFile = True
 
 ll = 0.8 #lambda_1
 v1 = 1.1
@@ -101,12 +93,20 @@ gamma = 4.
 q = 0.01
 S = 1j*beta*q - gamma*q**2
 
+saveFile = True
 current_dir = os.path.dirname(os.path.abspath(__file__))
 folder = os.path.join(current_dir, 'BVP/')
 fileName = rf'q{q:.4f}'
-# folder = 'BVP/'
+if platform == 'darwin': #mac
+    numRealizations = 16
+    nProcesses = min(numRealizations, 8)
+else:
+    numRealizations = 50
+    nProcesses = min(numRealizations, 25)
+    saveFile = True
+    folder = 'BVP/'
 
-omValues = 8
+omValues = 80
 if __name__ == "__main__":
     om1P, om1N, om2P, om2N, qy1, qy2 = theoryCalcs()
 
@@ -123,7 +123,7 @@ if __name__ == "__main__":
     plt.axvline(om1P*q, color='gray', linestyle='--')
     plt.axvline(om1N*q, color='gray', linestyle='--')
 
-    for lengthFactor in [10,15,20]:
+    for lengthFactor in [13]:
         Ly = lengthFactor*max(1/(qy1*q*q), 1/(qy2*q*q))
         params = (ll,v1,K,D,v0,beta,gamma,S,q,Ly,)
     
@@ -143,11 +143,16 @@ if __name__ == "__main__":
             means[j] = np.mean(correlations, axis=0)
             stds[j] = np.std(correlations, axis=0)
     
-    
+
         plt.plot(omegas, means, 'o-', label=rf"$\langle |h(q,\omega)|^2 \rangle$, L={lengthFactor}")
         plt.fill_between(omegas, means - stds, means + stds, alpha=0.1, label=rf"±1 Std Dev, L={lengthFactor}")
+    
+    data = np.loadtxt("../analytics/data_0.01.csv", delimiter=",")
+    x_math, y_math = data[:, 0], data[:, 1]
+
+    plt.plot(x_math, 60*y_math, label='Mathematica prediction', linestyle='--')
     plt.legend()
-    # plt.savefig(rf'{folder}dispersion_{fileName}.png')
+    plt.savefig(rf'{folder}dispersion_{fileName}.png', dpi=350)
     plt.show()
     
     """
