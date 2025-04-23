@@ -6,9 +6,10 @@ quickSimplify::usage ="Simplifies an expression using ass as assumptions and a t
 quickFullSimplify::usage ="FullSimplifies an expression using ass as assumptions and a time constraint to avoid Mathematica getting stuck"
 printEquation::usage="Prints equation in the form stuff == 0 with stuff neatly arranged according to coefficients of powers of the p_i"
 doubleExpansion::usage="Expands f in orders of p_i assuming they are of same order"
+mySqrt::usage="Square root of a numeric quantity taking the branch with negative imaginary part. Remains unevaluated for non-numeric arguments"
 
 (**Bulk information*)
-eqnBulkDensity = (I (v0*qx - \[Omega]) r[y] == -v0*n'[y] -  Dx*qx^2*r[y] +  Dy*r''[y]); 
+eqnBulkDensity = (I (v0*qx - \[Omega]) r[y] == -v0*n'[y] - Dx*qx^2*r[y] + Dy*r''[y]); 
 eqnBulkPolarization = (I (\[Lambda]1*qx - \[Omega]) n[y] == -v1*r'[y] - KK*qx^2*n[y] + KK*n''[y] + \[Zeta][y]);
 
 (**Interface information*)
@@ -45,6 +46,8 @@ doubleExpansion[f_, p1_, p2_, order_] := Module[{seriesTerms},
   ] /. {t -> 1};
   seriesTerms (* + O[p1]^(order+1) + O[p2]^(order+1)*)
 ];
+
+mySqrt[z_?NumericQ] := If[Im@Sqrt@z > 0, -Sqrt@z, +Sqrt@z];
 
 (**Bulk solving*)
 substitutes = {
@@ -83,12 +86,41 @@ surfaceRelationRaw =
     Join[ass, {c1 != 0, qy1 != qy2, qy1 != -qy2}]];
 
 (**Analytical roots of dispersion*)
+dd = Sqrt[v0^2 + 4 v0 v1 \[Beta]^2 - 2 v0 \[Lambda]1 + \[Lambda]1^2];
 om1 = 1/2 (v0+\[Lambda]1-Sqrt[v0^2+4 v0 v1 \[Beta]^2-2 v0 \[Lambda]1+\[Lambda]1^2]);
-dd = v0^2 + 4 v0 v1 \[Beta]^2 - 2 v0 \[Lambda]1 + \[Lambda]1^2;
-om2 = (4 v0 v1 \[Beta] (-Dx Sqrt[v0 v1] \[Beta] - dd Sqrt[Dy KK] \[Beta]^2 - Sqrt[Dy KK] v0 \[Beta]^2 + Dy Sqrt[v0 v1] \[Beta]^3 + dd Sqrt[v0 v1] \[Gamma] + Sqrt[v0^3 v1] \[Gamma] + Sqrt[Dy KK] \[Beta]^2 \[Lambda]1 - Sqrt[v0 v1] \[Gamma] \[Lambda]1) + 2 KK (1 + \[Beta]^2) (Sqrt[v0^5 v1] - 2 Sqrt[v0^3 v1] \[Lambda]1 + dd (Sqrt[v0^3 v1] - Sqrt[v0 v1] \[Lambda]1) + Sqrt[v0 v1] (2 v0 v1 \[Beta]^2 + \[Lambda]1^2)))/(Sqrt[-dd^2 v0 v1] (dd + v0 - \[Lambda]1));
+om2 = 0.5*(1/(Sqrt[-dd^2 v0 v1] (dd + v0 - \[Lambda]1))2 (Sqrt[
+   dd^2 KK^2 v0^3 v1] - 2 Dx (v0 v1)^(3/2) \[Beta]^2 + 
+   2 \[Beta] (-Sqrt[Dy KK] v0^2 v1 \[Beta]^2 + 
+      v0^(5/2) v1^(3/2) \[Gamma] + Sqrt[dd^2 v0^3 v1^3] \[Gamma] + 
+      v0 v1 (Dy Sqrt[v0 v1] \[Beta]^3 - 
+         Sqrt[v0 v1] \[Gamma] \[Lambda]1 + \[Beta]^2 (-Sqrt[
+             dd^2 Dy KK] + Sqrt[Dy KK] \[Lambda]1))) + 
+   KK (Sqrt[v0^5 v1] + 
+      2 (v0 v1)^(
+       3/2) \[Beta]^2 (1 + \[Beta]^2) + \[Lambda]1 (-Sqrt[
+          dd^2 v0 v1] - 2 Sqrt[v0^3 v1] + 
+         Sqrt[v0 v1] \[Lambda]1) + \[Beta]^2 (Sqrt[dd^2 v0^3 v1] + 
+         Sqrt[v0^5 v1] + \[Lambda]1 (-Sqrt[dd^2 v0 v1] - 
+            2 Sqrt[v0^3 v1] + Sqrt[v0 v1] \[Lambda]1)))));
+(*om2 = (4 v0 v1 \[Beta] (-Dx Sqrt[v0 v1] \[Beta] - dd Sqrt[Dy KK] \[Beta]^2 - Sqrt[Dy KK] v0 \[Beta]^2 + Dy Sqrt[v0 v1] \[Beta]^3 + dd Sqrt[v0 v1] \[Gamma] + Sqrt[v0^3 v1] \[Gamma] + Sqrt[Dy KK] \[Beta]^2 \[Lambda]1 - Sqrt[v0 v1] \[Gamma] \[Lambda]1) + 2 KK (1 + \[Beta]^2) (Sqrt[v0^5 v1] - 2 Sqrt[v0^3 v1] \[Lambda]1 + dd (Sqrt[v0^3 v1] - Sqrt[v0 v1] \[Lambda]1) + Sqrt[v0 v1] (2 v0 v1 \[Beta]^2 + \[Lambda]1^2)))/(Sqrt[-dd^2 v0 v1] (dd + v0 - \[Lambda]1));*)
 
-analyticalRoot1 = om1*qx + om2*qx^2
-
+analyticalRoot1 = om1*qx + om2*qx^2;
+om1 = 1/2 (v0 + \[Lambda]1 + Sqrt[v0^2 + 4 v0 v1 \[Beta]^2 - 2 v0 \[Lambda]1 + \[Lambda]1^2]);
+om2 = 1/(Sqrt[-dd^2 v0 v1] (dd - v0 + \[Lambda]1))(-Sqrt[
+   dd^2 KK^2 v0^3 v1] - 2 Dx (v0 v1)^(3/2) \[Beta]^2 + 
+  2 \[Beta] (-Sqrt[Dy KK] v0^2 v1 \[Beta]^2 + 
+     v0^(5/2) v1^(3/2) \[Gamma] - Sqrt[dd^2 v0^3 v1^3] \[Gamma] + 
+     v0 v1 (Dy Sqrt[v0 v1] \[Beta]^3 - 
+        Sqrt[v0 v1] \[Gamma] \[Lambda]1 + \[Beta]^2 (Sqrt[
+           dd^2 Dy KK] + Sqrt[Dy KK] \[Lambda]1))) + 
+  KK (Sqrt[v0^5 v1] + 
+     2 (v0 v1)^(
+      3/2) \[Beta]^2 (1 + \[Beta]^2) + \[Lambda]1 (Sqrt[dd^2 v0 v1] - 
+        2 Sqrt[v0^3 v1] + 
+        Sqrt[v0 v1] \[Lambda]1) + \[Beta]^2 (-Sqrt[dd^2 v0^3 v1] + 
+        Sqrt[v0^5 v1] + \[Lambda]1 (Sqrt[dd^2 v0 v1] - 
+           2 Sqrt[v0^3 v1] + Sqrt[v0 v1] \[Lambda]1))));
+analyticalRoot2 = om1*qx + om2*qx^2;
 End[];
 
 EndPackage[];

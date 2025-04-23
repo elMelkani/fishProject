@@ -30,20 +30,6 @@ def singleExpFiniteWindow(x, durationDetails, R, w, lbda): #x is of form [0, dt,
     windowPart = (term2 + term3)/(normalizer)
     return R*np.exp(1j*w*x -lbda*x)*(term1 + windowPart)
 
-"""
-def theoryN(timeSeries):
-    temp =  sigma**2 * np.exp((1j*q - gamma)* timeSeries)/(2*gamma)
-    return temp
-
-def theoryWindowN(timeSeries):
-    #normalizer = (stopTime + dt - tSequence)
-    normalizer = np.linspace(stopTime, 0, nSteps, endpoint=False)  # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
-
-    part1 = - sigma**2 * np.exp((1j*q - gamma)* timeSeries)/(4*gamma**2)
-    part2 = sigma**2 * np.exp((1j*q + gamma)* timeSeries) *np.exp(-2*gamma*stopTime)/(4*gamma**2)
-    theorySubtractedN = (part1 + part2)/normalizer
-    return theoryN(timeSeries) + theorySubtractedN
-"""
 def formEquation(R1, R2, im, w1, lbda1, w2, lbda2):
     eqn = rf'$({R1+1j*im:.3e}) e^{{ ({1j*w1-lbda1:.3e}) \tau }} + ({R2-1j*im:.3e}) e^{{ ({1j*w2-lbda2:.3e}) \tau }}$'
     return eqn
@@ -51,75 +37,6 @@ def formEquation(R1, R2, im, w1, lbda1, w2, lbda2):
 def formEquationSingle(R, w, lbda):
     eqn = rf'${R:.3e} e^{{ ({1j*w-lbda:.3e}) \tau }} $'
     return eqn
-
-# def residuals(params, x, y):
-#     """
-#     Returns the residuals (errors) between given y points and computed y points based on complexExpSum.
-#     Used for scipy least_squares.
-
-#     Parameters:
-#         params: parameters for computing the complex exponential sum
-#         x: array of x points
-#         y: array of y points to which we fit
-
-#     Returns:
-#         residuals1d: a concatention of the real differences and the imaginary differences
-#     """
-#     diff = complexExpSum(x, *params) - y #difference between y points and prediction
-#     residuals1d = np.empty(y.size*2, dtype=np.float64) #The residues is made up of the real and imaginary parts of the differences.
-#     residuals1d[0:residuals1d.size:2] = diff.real #:2 at end -> every other element
-#     residuals1d[1:residuals1d.size:2] = diff.imag
-#     return residuals1d
-
-# def fitZeroesFast(x, y, params0, whichZero:int, pointsToTake=None):
-#     """
-#     fits a sum of two exponentials on the function y(x). Instead of considering the full range of the function we consider only up to the whichZero'th zero. Instead of taking all points we take every nth point .
-
-#     Parameters:
-#         x
-#         y
-#         params0: initial guess for parameters
-#         whichZero: integer describing which zero
-
-#     Returns:
-#         result from least_squares as well as the index i at which the whichZero'th zero occurs
-#     """
-#     constraint = ([-np.inf, -np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf) #to stop lambda from blowing up
-#     count = 0
-#     totalTime = x.shape[0]
-#     for i in range(totalTime):
-#         if count == whichZero or i==totalTime - 1:
-#             break
-#         if y.real[i]*y.real[i+1]<0: #change in sign
-#             count+=1
-
-#     n = math.ceil(i/pointsToTake) #Should not be zero. If 1, then has no effect.
-#     newX = (x[0:i])[::n]
-#     newY = (y[0:i])[::n]
-#     result = least_squares(residuals, params0, args=(newX, newY), bounds = constraint, method='trf')
-#     return (result, i)
-
-# def getFit(x, y, whichZero:int, pointsToTake=None, initParams = None):
-#     if initParams is None:
-#         initParams = np.array([0.5, 0.5, 0.5, 1, 1, -1, 1]) #something quite random
-
-#     (result, fittedTime) = fitZeroesFast(x, y, initParams, whichZero, pointsToTake)
-#     complexExpFit = result.x
-#     errorsFit = result.cost
-#     fitter = complexExpSum(x, *complexExpFit)
-#     eqn = formEquation(*complexExpFit)
-#     return (complexExpFit, errorsFit, fittedTime, fitter, eqn)
-
-# def getFitSingle(x, y, whichZero:int, pointsToTake=None, initParams = None):
-#     if initParams is None:
-#         initParams = np.array([0.5, 0.5, 0.5]) #something quite random
-
-#     (result, fittedTime) = fitZeroesFastSingle(x, y, initParams, whichZero, pointsToTake)
-#     complexExpFit = result.x
-#     errorsFit = result.cost
-#     fitter = singleExp(x, *complexExpFit)
-#     eqn = formEquationSingle(*complexExpFit)
-#     return (complexExpFit, errorsFit, fittedTime, fitter, eqn)
 
 def processParameters(params, protocol):
     """
@@ -137,53 +54,6 @@ def processParameters(params, protocol):
                 newParams = [params[i][1], params[i][0], -params[i][2], params[i][5], params[i][6], params[i][3], params[i][4]] #exchange the terms in the sum
                 params[i] = np.array(newParams)
     return params
-
-# def fitZeroesFastSingle(x, y, params0, whichZero:int, pointsToTake=None):
-#     """
-#     fits a sum of two exponentials on the function y(x). Instead of considering the full range of the function we consider only up to the whichZero'th zero. Instead of taking all points we take every nth point .
-
-#     Parameters:
-#         x
-#         y
-#         params0: initial guess for parameters
-#         whichZero: integer describing which zero
-
-#     Returns:
-#         result from least_squares as well as the index i at which the whichZero'th zero occurs
-#     """
-#     constraint = ([-np.inf, -np.inf, 0], np.inf) #to stop lambda from blowing up
-#     count = 0
-#     totalTime = x.shape[0]
-#     for i in range(totalTime):
-#         if count == whichZero or i==totalTime - 1:
-#             break
-#         if y.real[i]*y.real[i+1]<0: #change in sign
-#             count+=1
-
-#     n = math.ceil(i/pointsToTake) #Should not be zero. If 1, then has no effect.
-#     newX = (x[0:i])[::n]
-#     newY = (y[0:i])[::n]
-#     result = least_squares(residualsSingle, params0, args=(newX, newY), bounds = constraint, method='trf')
-#     return (result, i)
-
-# def residualsSingle(params, x, y):
-#     """
-#     Returns the residuals (errors) between given y points and computed y points based on complexExpSum.
-#     Used for scipy least_squares.
-
-#     Parameters:
-#         params: parameters for computing the complex exponential sum
-#         x: array of x points
-#         y: array of y points to which we fit
-
-#     Returns:
-#         residuals1d: a concatention of the real differences and the imaginary differences
-#     """
-#     diff = singleExp(x, *params) - y #difference between y points and prediction
-#     residuals1d = np.empty(y.size*2, dtype=np.float64) #The residues is made up of the real and imaginary parts of the differences.
-#     residuals1d[0:residuals1d.size:2] = diff.real #:2 at end -> every other element
-#     residuals1d[1:residuals1d.size:2] = diff.imag
-#     return residuals1d
 
 def findNthZero(x, y, whichZero:int):
     count = 0

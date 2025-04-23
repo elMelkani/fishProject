@@ -81,9 +81,34 @@ def plotSimAutoCorrelations(path, analysisDict, particularQs = []): #done
         plt.savefig(f'{path}corr_zero{whichZero}_q{q}')
         plt.close()
 
+def plotAtZeroTime(path, analysisDict): #done
+
+    amps = analysisDict['correlations'][modeMin:,0].real
+    
+    powerFourCoef = fitPowerLaw(qArray, amps, -4)
+    powerTwoCoef = fitPowerLaw(qArray, amps, -2)
+    slope, intercept, _, _, _ = linregress(np.log(qArray), np.log(amps))
+
+    fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
+    plt.suptitle(rf"Power function for sim: $N={N}$, iters = {iterations}, <R> = {meanRadius:.2f}.")
+    plt.loglog(qArray, amps, label = "Equal time correlation")
+    plt.loglog(qArray, powerFourCoef*np.power(qArray, -4), label = rf"{powerFourCoef:.2e}$q^{-4}$")
+    plt.loglog(qArray, powerTwoCoef*np.power(qArray, -2), label = rf"{powerTwoCoef:.2e}$q^{-2}$")
+    plt.loglog(qArray, np.exp(intercept) * qArray**(slope), label = rf"{np.exp(intercept):.2e}$q^{{{slope:.2e}}}$")
+
+    print(analysisDict['correlationDeviations'].shape)
+
+    devs = abs(analysisDict['correlationDeviations'][modeMin:,0])
+    plt.fill_between(qArray, amps - devs, amps + devs, color="b", alpha=0.1, label="±1 Std Dev across runs")
+    plt.xlabel("mode number")
+    plt.legend()
+    plt.savefig(rf'{path}power')
+    plt.close()
+
 def plotPower(path, analysisDict): #done
 
     amps = analysisDict['correlations'][modeMin:,0].real
+
     powerFourCoef = fitPowerLaw(qArray, amps, -4)
     powerTwoCoef = fitPowerLaw(qArray, amps, -2)
     slope, intercept, _, _, _ = linregress(np.log(qArray), np.log(amps))

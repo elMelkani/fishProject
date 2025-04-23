@@ -84,6 +84,7 @@ class shapeAnalysis:
             #spectres_TF_r[i] = fft.rfft(dynamic_r[i], norm='forward').T #r as a function of q now
         radii = np.mean(rRawDynamic, axis=0)
         meanRadius = np.mean(radii)
+        #TODO: Plot radii to see average shape
         print(f"Mean radius overall is {meanRadius:.2f}")
         hQs = fft.rfft(rRawDynamic - radii, norm='forward') # deviations from the mean as a function of q now rather than theta
         hQs[:,1:] *= 2 #To account for negative frequencies which have the same amplitude because we are dealing with real function.
