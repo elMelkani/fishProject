@@ -211,6 +211,7 @@ def combineData(correlations):
     nRealizations here maybe reduced if some runs were too short.
     Combine arrays of different lengths by calculating the mean and standard deviation for each index across all arrays.
     """
+    #TODO: Move to fishtools. Make test file to plot to check if it works well
     maxCols = max(arr.shape[1] for arr in correlations)
     means = []
     stds = []
@@ -398,7 +399,7 @@ if __name__ == '__main__':
         
         powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(meanShapeAnalysis.fitParamsPowerLawCoefs, fitPowers)]
         newInits = np.array(powerLawFits).transpose()
-        meanShapeAnalysis.buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, dt = 1, inits = newInits )  #use better initial conditions
+        meanShapeAnalysis.buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits )  #use better initial conditions
         analysisDict = meanShapeAnalysis.prepareAnalysisDict()
 
         createFolder(f'{folder}average')
@@ -414,10 +415,10 @@ if __name__ == '__main__':
                     continue
                 print(f"Analyzing run {indexLoop}")
                 path = f"{folder}run{indexLoop}/{fileName}"
-                shapeAnalysisObjects[indexLoop].buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, dt = 1)
+                shapeAnalysisObjects[indexLoop].buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers)
                 powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(shapeAnalysisObjects[indexLoop].fitParamsPowerLawCoefs, fitPowers)]
                 newInits = np.array(powerLawFits).transpose()
-                shapeAnalysisObjects[indexLoop].buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, dt = 1, inits = newInits )  #use better initial conditions
+                shapeAnalysisObjects[indexLoop].buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits )  #use better initial conditions
                 analysisDict = shapeAnalysisObjects[indexLoop].prepareAnalysisDict()
                 makeAllAnalysisPlots(path, analysisDict)
                 count+=1
