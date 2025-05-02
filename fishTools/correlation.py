@@ -20,7 +20,7 @@ def timeCorrelation(x):
     normalizer = np.linspace(n, 1, num=n, endpoint=True) # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
     return correlation[n-1:]/normalizer #Returns only non-negative lags.
 
-def UnnormalizedTimeCorrelation(x):
+def unnormalizedTimeCorrelation(x):
     """
     Compute the time-correlation array <x*(t)x(t+T)> for a time series x.
     Uses scipy's correlation which does not divide by number of pairs used for correlation to normalize.

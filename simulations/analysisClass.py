@@ -1,58 +1,70 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+from matplotlib.pylab import f
 import numpy as np
+import matplotlib.pyplot as plt
+
 from scipy import fft, signal
+from scipy.stats import linregress
 # from tqdm import tqdm
 
-import init_phycalc
-from fishTools.correlation import timeCorrelation
-from fishTools.fit import getFit, processParameters, fitPowerLaw
+from fishTools.correlation import timeCorrelation, dispersionCalculation
+from fishTools.fitting import getFit, processParameters, fitPowerLaw
+from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice
+
+plt.rcParams['savefig.dpi'] = 300  #500 is nice
+plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
+plt.ioff() #turn off interactive mode
+figSize = (8.0, 4.5)
 
 def cartesian2polar(contour):
         return np.linalg.norm(contour,axis=1), np.arctan2(contour[:,1], contour[:,0])
 
 class shapeAnalysis:
-    def __init__(self, shapes = None, dt = 1):
-        self.shapes = shapes
-        if shapes is not None:
-            self.iterations = len(shapes)
-        else:
-            self.iterations = 0
-        self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint = False) #array of time points will have same size as iterations
+    # There are three mutually exclusive ways to create the object. Shapes, correlations, or dictionary of analysis. The other two should be None.
+    def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
+
+        if shapes is None and correlationData is None and analysisDictionary is not None: #build from dictionary
+            self.hQs = analysisDictionary["hQs"]
+            self.tSequence = analysisDictionary["tSequence"]
+            self.meanRadius = analysisDictionary["meanRadius"]
+            self.correlations = analysisDictionary["correlations"]
+            self.correlationDeviations = analysisDictionary["correlationDeviations"]
+            self.complexExpFitParams = analysisDictionary["complexExpFit"]
+            self.errorsFit = analysisDictionary["errorsFit"]
+            self.fittedTimes = analysisDictionary["fittedTimes"]
+            self.fittingFunctions = analysisDictionary["fittingFunctions"]
+            self.fitParamsPowerLawCoefs = analysisDictionary["fitParamsPowerLawCoefs"]
+            self.fitParamsPowers = analysisDictionary["fitParamsPowers"]
+            self.iterations = len(self.tSequence)
+            return 1
         
         self.hQs = None # height deviations as a function of q and t
         self.meanRadius = None # mean radius of flock
         self.correlations = None # correlations of the height deviations
         self.correlationDeviations = None # standard deviation of the correlations
+        
+        if shapes is not None and correlationData is None and analysisDictionary is None: #build from shapes
+            self.shapes = shapes
+            self.iterations = len(shapes)
+            self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint = False) #array of time points will have same size as iterations
+            self.computeShapeDeviations() # will compute mean radius and hQs
+            print(f"Shape analysis object created with {self.iterations} time points.")
+        
+        if shapes is None and correlationData is not None and analysisDictionary is None: #build from shapes
+            correlations, correlationDeviations = correlationData
+            self.iterations = correlations.shape[1]
+            self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint=False)
+            self.correlations = correlations
+            self.correlationDeviations = correlationDeviations
+            print(f"Shape analysis object created with {self.iterations} time points.")
+
         self.complexExpFitParams = None # fit parameters of the complex exponential sum fitting the correlations
         self.errorsFit = None # errors of the fit
         self.fittedTimes = None # max time considered for creating the fit
         self.fittingFunctions = None # created from tSequence and the fit parameters
         self.fitParamsPowerLawCoefs = None # coefficients of the power law fits on the parameters of the fitting functions
         self.fitParamsPowers = None # corresponding powers of the power law fits
-
-    #%%% Other constructor like functions; TODO: absorb them in constructor definitions.
-    #TODO: When building, if shapes provided do until computecorrelations. Other option is to provide correlations itself. Only function remaining will be buildAfterCorrelations.
-    def buildFromshapes(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None):
-        #does all the analysis given self has shapes
-        self.computeShapeDeviations()
-        self.computeCorrelations(modeMax)
-        self.buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits)
-        return 1
-    
-    def buildFromCorrelations(self, correlations, correlationDeviations, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, dt = 1, inits=None): 
-        #does all the analysis given only correlations; useful for object created out of averaging many simulations where shape is not defined.
-        self.iterations = correlations.shape[1]
-        self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint=False)
-        self.correlations = correlations
-        self.correlationDeviations = correlationDeviations
-        self.buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits)
-        return 1
-    
-    def buildAfterCorrelations(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None): 
-        #does all the analysis after the correlations
-        self.fitTimeCorrelations(whichZero, modeMax, inits)
-        self.fitParams(fitModeMin, fitModeMax, fitPowers)
         return 1
     
     def prepareAnalysisDict(self):
@@ -70,12 +82,24 @@ class shapeAnalysis:
             "fitParamsPowers": self.fitParamsPowers
         }
         return analysis
+
+    def buildFromshapes(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None):
+        #does all the analysis given self has shapes
+        self.computeCorrelations(modeMax)
+        self.buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits)
+        return 1
+    
+    def analyzeCorrelations(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None): 
+        #does all the analysis on the computed correlations
+        self.fitTimeCorrelations(whichZero, modeMax, inits)
+        self.fitParams(fitModeMin, fitModeMax, fitPowers)
+        return 1
    
-    #%%% Shape analysis functions
-    def computeShapeDeviations(self, signalProcess = False, startTime = 0, endTime = -1):
+    # Shape analysis functions
+    def computeShapeDeviations(self, signalProcess = False, startTime = 0, endTime = None):
         if self.shapes is None:
             raise ValueError("Shapes not yet defined")
-        shapes = self.shapes[startTime:endTime] #TODO: not implemented yet.
+        shapes = self.shapes[startTime:endTime] #TODO: not implemented yet. I will have to change tSequence if I do this.
         iterations = len(shapes)
 
         interpolationPoints = 1000
@@ -103,7 +127,7 @@ class shapeAnalysis:
             if signalProcess:
                 rFiltered[i] = signal.filtfilt(b, a, rRaw[i], axis=0)
             #spectres_TF_r[i] = fft.rfft(dynamic_r[i], norm='forward').T #r as a function of q now
-        meanShape = np.mean(rRawDynamic, axis=0) #this mean is over time
+        meanShape = np.mean(rRaw, axis=0) #this mean is over time
         meanRadius = np.mean(meanShape) #this mean is over angles
         #TODO: Plot meanShape to see average shape
         print(f"Mean radius is {meanRadius:.2f}")
@@ -163,7 +187,7 @@ class shapeAnalysis:
         counter, until = 0, 0 #tracking for loop
         r, c = 2, 3 #rows and columns
         modeMax = qArray[-1]
-        plotTitle = rf"Time-correlations $C_n(t) = \\langle \\Delta_n(\\tau)\\Delta^*_n(t+\\tau) \\rangle_t $ where <R> = {self.meanRadius:.2f}"
+        plotTitle = f"Time-correlations $C_n(t) = \\langle \\Delta_n(\\tau)\\Delta^*_n(t+\\tau) \\rangle_\\tau $ [$\\langle R \\rangle = {self.meanRadius:.2f}$]"
         while until != -1:
             if counter + r*c < modeMax:
                 until = counter + r*c
@@ -196,6 +220,7 @@ class shapeAnalysis:
             plotUntils = np.minimum(self.iterations, 1.8*fittedTimes).astype(int)
             plotOptions = {'deviations': self.correlationDeviations[q][0:plotUntils]}
             plotAutocorrelation(ax, self.tSequence[0:plotUntils], correlations[0:plotUntils], fittedTimes, fitters[0:plotUntils], 800, **plotOptions)
+            ax.set_ylabel(r"$C_n(t)$")
 
             ax.set_xlabel("Time")
             ax.set_xlim(0, plotUntils)
@@ -209,7 +234,10 @@ class shapeAnalysis:
         # powerTwoCoef = fitPowerLaw(qArray, amps, -2)
 
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
-        plt.suptitle(rf"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_t $ where <R> = {self.meanRadius:.2f}")
+        # Other alternative is 
+        # latex_expr = r"$C_n(0) = \langle \Delta_n(\tau)\Delta^*_n(\tau) \rangle_t$"
+        # plt.suptitle(f"Power function {latex_expr} where <R> = {self.meanRadius:.2f}")
+        plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau $ [$\\langle R \\rangle = {self.meanRadius:.2f}$]")
         plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev")
         plt.loglog(qArray, np.exp(intercept) * qArray**(slope), label = rf"{np.exp(intercept):.2e}$q^{{{slope:.2e}}}$")
         # plt.loglog(qArray, powerFourCoef*np.power(qArray, -4), label = rf"{powerFourCoef:.2e}$q^{-4}$")
@@ -217,6 +245,7 @@ class shapeAnalysis:
         plt.legend()
         devs = abs(self.correlationDeviations[2:,0]) #always skip 0 and 1 mode for plotting
         plt.fill_between(qArray, amps - devs, amps + devs, color="b", alpha=0.1)
+        plt.ylabel("$C_n(0)$")
         plt.xlabel("Mode number")
         plt.savefig(rf'{path}power')
         plt.close()
@@ -226,7 +255,8 @@ class shapeAnalysis:
         powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
 
         fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = tuple(1.3*np.array(figSize)))
-        fig.suptitle(rf"Fit parameters of $(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }} where <R> = {self.meanRadius:.2f}$")
+        fittingFormula = r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
+        fig.suptitle(f"Fit parameters of{fittingFormula} [$\\langle R \\rangle = {self.meanRadius:.2f}$]")
         plotOptions = {"xlabel": "mode number $n$"}
         plotParams(axs, qArray, complexExpFit[2:], **plotOptions)
 
@@ -237,7 +267,7 @@ class shapeAnalysis:
                 axisInd = 1
             elif i ==4 or i==6:
                 axisInd = 2
-            axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{powerLawCoefs[i]:.2e} $q^{{{fitPowers[i]}}}$')
+            axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]}}}$')
 
         axs[0].set_yscale("log") #TODO: Maybe use symlog to accomodate negative values
         axs[1].plot(qArray, qArray*flockSpeed, "--", label=r'$\omega = v_0 q$' )
@@ -258,12 +288,14 @@ class shapeAnalysis:
         fig.savefig(rf'{path}_params{addLabel}')
         plt.close()
 
-    def makeDispersionPlot(self, path, qArray, particularQs = []):
+    def figDispersion(self, path, qArray, particularQs = []):
+        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
+        dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
         (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate=1)
         plotOptions = {
-            'title': rf"Dispersion where <R> = {self.meanRadius:.2f}",
+            'title': f"Dispersion {dispersionFormula} [$\\langle R \\rangle = {self.meanRadius:.2f}$]",
             'xlabel': "Mode number $q$",
-            'ylabel': r"Frequency $\omega$ (iteration inverse)"}
+            'ylabel': r"Frequency $\omega$ (iteration/second inverse)"}
     #TODO: write dispersion formula in title
     #TODO: Compatibility in time units of sims and exps
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
@@ -273,9 +305,9 @@ class shapeAnalysis:
 
         for q in particularQs:
             plotOptions = {
-                'title': rf"Dispersion slice at mode {q}",
-                'xlabel': r"Frequency $\omega$ (iteration inverse)",
-                'ylabel': r"$\langle|h(q,\omega)|^2\rangle$"}
+                'title': f"Dispersion slice {dispersionSliceFormula} at mode no. {q}",
+                'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
+                'ylabel': dispersionSliceFormula}
 
             fig, ax = plt.subplots(constrained_layout=True, figsize = figSize)
             ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
