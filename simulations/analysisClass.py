@@ -8,6 +8,7 @@ from scipy import fft, signal
 from scipy.stats import linregress
 # from tqdm import tqdm
 
+import init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation
 from fishTools.fitting import getFit, processParameters, fitPowerLaw
 from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice
@@ -24,6 +25,18 @@ class shapeAnalysis:
     # There are three mutually exclusive ways to create the object. Shapes, correlations, or dictionary of analysis. The other two should be None.
     def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
 
+        # Initialize everything to None
+        self.hQs = None # height deviations as a function of q and t
+        self.meanRadius = None # mean radius of flock
+        self.correlations = None # correlations of the height deviations
+        self.correlationDeviations = None # standard deviation of the correlations
+        self.complexExpFitParams = None # fit parameters of the complex exponential sum fitting the correlations
+        self.errorsFit = None # errors of the fit
+        self.fittedTimes = None # max time considered for creating the fit
+        self.fittingFunctions = None # created from tSequence and the fit parameters
+        self.fitParamsPowerLawCoefs = None # coefficients of the power law fits on the parameters of the fitting functions
+        self.fitParamsPowers = None # corresponding powers of the power law fits
+
         if shapes is None and correlationData is None and analysisDictionary is not None: #build from dictionary
             self.hQs = analysisDictionary["hQs"]
             self.tSequence = analysisDictionary["tSequence"]
@@ -37,20 +50,13 @@ class shapeAnalysis:
             self.fitParamsPowerLawCoefs = analysisDictionary["fitParamsPowerLawCoefs"]
             self.fitParamsPowers = analysisDictionary["fitParamsPowers"]
             self.iterations = len(self.tSequence)
-            return 1
-        
-        self.hQs = None # height deviations as a function of q and t
-        self.meanRadius = None # mean radius of flock
-        self.correlations = None # correlations of the height deviations
-        self.correlationDeviations = None # standard deviation of the correlations
-        
+            return
         if shapes is not None and correlationData is None and analysisDictionary is None: #build from shapes
             self.shapes = shapes
             self.iterations = len(shapes)
             self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint = False) #array of time points will have same size as iterations
             self.computeShapeDeviations() # will compute mean radius and hQs
             print(f"Shape analysis object created with {self.iterations} time points.")
-        
         if shapes is None and correlationData is not None and analysisDictionary is None: #build from shapes
             correlations, correlationDeviations = correlationData
             self.iterations = correlations.shape[1]
@@ -59,13 +65,7 @@ class shapeAnalysis:
             self.correlationDeviations = correlationDeviations
             print(f"Shape analysis object created with {self.iterations} time points.")
 
-        self.complexExpFitParams = None # fit parameters of the complex exponential sum fitting the correlations
-        self.errorsFit = None # errors of the fit
-        self.fittedTimes = None # max time considered for creating the fit
-        self.fittingFunctions = None # created from tSequence and the fit parameters
-        self.fitParamsPowerLawCoefs = None # coefficients of the power law fits on the parameters of the fitting functions
-        self.fitParamsPowers = None # corresponding powers of the power law fits
-        return 1
+        return
     
     def prepareAnalysisDict(self):
         analysis = {
@@ -296,7 +296,6 @@ class shapeAnalysis:
             'title': f"Dispersion {dispersionFormula} [$\\langle R \\rangle = {self.meanRadius:.2f}$]",
             'xlabel': "Mode number $q$",
             'ylabel': r"Frequency $\omega$ (iteration/second inverse)"}
-    #TODO: write dispersion formula in title
     #TODO: Compatibility in time units of sims and exps
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 import os
-
-from sys import platform #Pour connaitre la plateforme utilisÃ© (linux ou mac="darwin")
-import getpass #Pour connaitre l'utilisateur de la machine
+from sys import platform 
+import getpass 
+import csv
 
 # Determine whether the code is run from local (Mac) or remote machine (Linux)
 if platform=='darwin':
@@ -22,4 +22,11 @@ def createFolder(path:str) -> None:
         print(f"The following folder has been created : {path}")
     except FileExistsError:
         pass
+    return
+
+def writeRowsToCSV(filePath:str, rows) -> None:
+    with open(filePath, 'w') as f:
+        w = csv.writer(f)
+        for row in rows:
+            w.writerow(row)
     return
