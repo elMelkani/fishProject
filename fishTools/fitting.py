@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 import numpy as np
-from scipy.optimize import least_squares
+from scipy.optimize import least_squares, curve_fit
 import math
+from scipy.stats import linregress
 #from numba import njit
 
 def complexExpSum(x, R1, R2, im, w1, lbda1, w2, lbda2):
@@ -65,7 +66,7 @@ def findNthZero(x, y, whichZero:int):
         if y[i]*y[i+1]<0: #change in sign
             count+=1
 
-#@njit
+#@njit # never used
 def findNthZero2(x, y, whichZero:int):
     count = 0
     totalTime = x.shape[0]
@@ -169,9 +170,9 @@ def getFit(x, y, whichZero:int, pointsToKeep:int=1000, initParams = None, mode='
         eqn = formEquation(*complexExpFit)
     return (complexExpFit, errorsFit, fittedTime, fitter, eqn)
 
-def fitPowerLaw(x, y, n):
+def fitPowerLawOld(x, y, power = None, coefPositive = False):
     """
-    Fits a power law of the form y = ax^n to a list of (x, y) points.
+    Fits a power law of the form y = ax^n to a list of (x, y) points. If n is not provided, it will be estimated from the data using linear regression on the log-log scale.
 
     Parameters:
         List of (x, y) points.
@@ -179,10 +180,59 @@ def fitPowerLaw(x, y, n):
     Returns:
         coef (float): Coefficient of the power law.
     """
-    # Avoid division by zero or invalid operations for negative exponents
-    if n < 0:
-        x = x[x != 0]  # Remove points where x = 0
-        y = y[x != 0]
-    # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
-    coef = np.sum(x**n * y) / np.sum(x**(2 * n))
-    return coef
+    bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    mask = x > 0
+    x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
+    y = y[mask]
+    if power is None:
+        slope, intercept, _, _, _ = linregress(np.log(x), np.log(np.abs(y))) #we lose sign here but correct it later
+        power = slope
+        print(f"Power law exponent estimated from data: {power}")
+        coef = np.exp(intercept)
+        if np.sum(y < 0) > np.sum(y >= 0): # Determine dominant sign of y
+            coef *= -1  # Flip sign if most y values are negative
+        if power > bounds:
+            power = bounds
+    else:
+        # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
+        print(f"Power law here: {power}")
+        coef = np.sum(x**power * y) / np.sum(x**(2 * power))
+        if coefPositive and coef < 0:
+            print("Coefficient is negative, setting to zero")
+            coef = 0
+    return (coef, power)
+
+
+def power_law(x, c, n):
+    return c * np.power(x, n)
+
+def fitPowerLaw(x, y, power = None, fixedPower = False, coefPositive = False):
+    """
+    Fits a power law of the form y = ax^n to a list of (x, y) points. If n is not provided, it will be estimated from the data using linear regression on the log-log scale.
+
+    Parameters:
+        List of (x, y) points.
+        n (float): Exponent of the power law (can be positive or negative or zero).
+    Returns:
+        coef (float): Coefficient of the power law.
+    """
+    bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    mask = x > 0
+    x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
+    y = y[mask]
+
+    if not fixedPower:
+        guessPower = 1.0 if power is None or power == 0 else power
+        popt, _ = curve_fit(power_law, x, y, p0 = [0.0, guessPower]) #optimal parameters
+        coef, power = popt
+        if power > bounds:
+            power = bounds
+    else:
+        # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
+        if power is None:
+            raise ValueError("Power must be provided if fixedPower is True")
+        coef = np.sum(x**power * y) / np.sum(x**(2 * power))
+        if coefPositive and coef < 0:
+            print("Coefficient is negative, setting to zero")
+            coef = 0
+    return (coef, power)

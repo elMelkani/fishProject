@@ -3,9 +3,7 @@
 from matplotlib.pylab import f
 import numpy as np
 import matplotlib.pyplot as plt
-
 from scipy import fft, signal
-from scipy.stats import linregress
 # from tqdm import tqdm
 
 import init_phycalc
@@ -86,7 +84,7 @@ class shapeAnalysis:
     def buildFromshapes(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None):
         #does all the analysis given self has shapes
         self.computeCorrelations(modeMax)
-        self.buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits)
+        self.analyzeCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits)
         return 1
     
     def analyzeCorrelations(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None): 
@@ -171,19 +169,25 @@ class shapeAnalysis:
         self.fittingFunctions = fitters
         return 1
     
-    def fitParams(self, fitModeMin, fitModeMax, fitPowers): #TODO: Improve fitPowerLaw code to not provide power by hand
+    def fitParams(self, fitModeMin, fitModeMax, fitPowers):
         qFitArray = np.arange(fitModeMin, fitModeMax, dtype=float)
         fittingCoefs = np.zeros(7)
+        optimalFitPowers = np.zeros(7)
         for i in range(7):
-            fittingCoefs[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+            if i==4 or i==6: #want to ensure positive coef here
+                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], coefPositive=True)
+            if i==3 or i==5: #want to ensure fixed power = 1 here
+                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower=True)
+            else:
+                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
         self.fitParamsPowerLawCoefs = fittingCoefs
-        self.fitParamsPowers = fitPowers
+        self.fitParamsPowers = optimalFitPowers
         return fittingCoefs
 
-    #%%% Shape statistics plotting functions
+    # Shape statistics plotting functions
     #TODO: Make second axis of q in inverse meters
     
-    def figAutoCorrelations(self, path, qArray, particularQs = []): #TODO: Replace modeMax with qArray[-1] to keep everything consistent
+    def figAutoCorrelations(self, path, qArray, particularQs = []): 
         counter, until = 0, 0 #tracking for loop
         r, c = 2, 3 #rows and columns
         modeMax = qArray[-1]
@@ -199,8 +203,7 @@ class shapeAnalysis:
             fittedTimes = self.fittedTimes[counter:until]
             fitters = self.fittingFunctions[counter:until]
 
-            plotUntils = np.minimum(self.iterations*np.ones(fittedTimes.shape[0])
-, 1.8*fittedTimes).astype(int) #minimum should not be larger than self.iterations
+            plotUntils = np.minimum(self.iterations*np.ones(fittedTimes.shape[0]), 1.8*fittedTimes).astype(int) #minimum should not be larger than self.iterations
             plotOptions = {'deviations': self.correlationDeviations[counter:until]}
             plotAutocorrelations(axs.flat, self.tSequence, correlations, fittedTimes, fitters, plotUntils, 800, **plotOptions)
             for i, ax in enumerate(axs.flat):
@@ -229,9 +232,7 @@ class shapeAnalysis:
 
     def figPower(self, path, qArray):
         amps = self.correlations[2:,0].real #it is already real but added for safety.
-        slope, intercept, _, _, _ = linregress(np.log(qArray), np.log(amps))
-        # powerFourCoef = fitPowerLaw(qArray, amps, -4)
-        # powerTwoCoef = fitPowerLaw(qArray, amps, -2)
+        coef, power = fitPowerLaw(qArray, amps)
 
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         # Other alternative is 
@@ -239,9 +240,7 @@ class shapeAnalysis:
         # plt.suptitle(f"Power function {latex_expr} where <R> = {self.meanRadius:.2f}")
         plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau $ [$\\langle R \\rangle = {self.meanRadius:.2f}$]")
         plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev")
-        plt.loglog(qArray, np.exp(intercept) * qArray**(slope), label = rf"{np.exp(intercept):.2e}$q^{{{slope:.2e}}}$")
-        # plt.loglog(qArray, powerFourCoef*np.power(qArray, -4), label = rf"{powerFourCoef:.2e}$q^{-4}$")
-        # plt.loglog(qArray, powerTwoCoef*np.power(qArray, -2), label = rf"{powerTwoCoef:.2e}$q^{-2}$")
+        plt.loglog(qArray, coef * qArray**(power), label = rf"{coef:.2e}$q^{{{power:.2e}}}$")
         plt.legend()
         devs = abs(self.correlationDeviations[2:,0]) #always skip 0 and 1 mode for plotting
         plt.fill_between(qArray, amps - devs, amps + devs, color="b", alpha=0.1)

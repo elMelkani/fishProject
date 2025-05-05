@@ -16,25 +16,24 @@ def timeCorrelation(x):
     n = len(x)
     x = x - np.mean(x)       # Demean the time series
     correlation = correlate(x, x, mode = 'full', method = 'fft')
-    #normalizer = np.arange(n, 0, -1)  # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
     normalizer = np.linspace(n, 1, num=n, endpoint=True) # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
     return correlation[n-1:]/normalizer #Returns only non-negative lags.
 
-def unnormalizedTimeCorrelation(x):
-    """
-    Compute the time-correlation array <x*(t)x(t+T)> for a time series x.
-    Uses scipy's correlation which does not divide by number of pairs used for correlation to normalize.
+# def unnormalizedTimeCorrelation(x):
+#     """
+#     Compute the time-correlation array <x*(t)x(t+T)> for a time series x.
+#     Uses scipy's correlation which does not divide by number of pairs used for correlation to normalize.
 
-    Parameters:
-        x (numpy.ndarray): The input time series.
+#     Parameters:
+#         x (numpy.ndarray): The input time series.
 
-    Returns:
-        numpy.ndarray: The time-correlation array as a function of lag T.
-    """
-    n = len(x)
-    x = x - np.mean(x)       # Demean the time series
-    correlation = correlate(x, x, mode = 'full', method = 'fft')
-    return correlation[n-1:]
+#     Returns:
+#         numpy.ndarray: The time-correlation array as a function of lag T.
+#     """
+#     n = len(x)
+#     x = x - np.mean(x)       # Demean the time series
+#     correlation = correlate(x, x, mode = 'full', method = 'fft')
+#     return correlation[n-1:]
 
 def dispersionCalculation(corrs, samplingRate=1):
     """Here we are normalizing the dispersion by the sum of the absolute amplitudes of the FFT of the correlation.
@@ -53,3 +52,31 @@ def dispersionCalculation(corrs, samplingRate=1):
     frequencies = np.fft.fftfreq(tMax, d=1/samplingRate)
     frequenciesSorted = np.fft.fftshift(frequencies) # Sort the FFT result to go from most negative to most positive frequency
     return (dispersion, frequenciesSorted)
+
+def combineData(correlations):
+    """
+    Input: Correlations is a list of nRealizations number of np arrays of shape (nModes, iters) where iters is different for each realization.
+    nRealizations here maybe reduced if some runs were too short.
+    Combine arrays of different lengths by calculating the mean and standard deviation for each index across all arrays.
+    """
+    #TODO: Move to fishtools. Make test file to plot to check if it works well
+    maxCols = max(arr.shape[1] for arr in correlations)
+    means = []
+    stds = []
+
+    for col in range(maxCols):
+        # Collect slices from all arrays that have this column
+        colValues = np.array([arr[:, col] for arr in correlations if arr.shape[1] > col])
+
+        # Compute mean and std along axis=0 (across arrays)
+        meanCol = np.mean(colValues, axis=0)
+        stdColReal = np.std(colValues.real, axis=0, ddof=1 if colValues.shape[0] > 1 else 0)
+        stdColImag = np.std(colValues.imag, axis=0, ddof=1 if colValues.shape[0] > 1 else 0)
+        # we use ddof=1 for sample std deviation, but if only one realization, we set it to 0
+
+        means.append(meanCol)
+        stds.append(stdColReal + 1j*stdColImag)  # Combine real and imaginary stds. In this way of calculating std we are taking real and imag parts to be independent.
+    
+    meanCorrelationPerQ = np.stack(means, axis=1) #shape = (nModes, maxCols)
+    deviationPerQ = np.stack(stds, axis=1) #shape = (nModes, maxCols)
+    return meanCorrelationPerQ, deviationPerQ
