@@ -223,14 +223,56 @@ def fitPowerLaw(x, y, power = None, fixedPower = False, coefPositive = False):
 
     if not fixedPower:
         guessPower = 1.0 if power is None or power == 0 else power
-        popt, _ = curve_fit(power_law, x, y, p0 = [0.0, guessPower]) #optimal parameters
-        coef, power = popt
+        yFit = y/y[0] # Normalize y to avoid numerical issues
+        try:
+            popt, _ = curve_fit(power_law, x, yFit, p0 = [1/(x[0]**guessPower), guessPower], method='trf', loss='soft_l1', f_scale = 1.0) #soft l1 loss function to reduce the influence of outliers
+            coef, power = popt
+            coef = coef * y[0]  # Adjust coefficient to match the original scale
+            if power > bounds:
+                power = bounds
+        except RuntimeError as e:
+            print(f"Fit failed trying linear: {e}")
+            coef, power = fitPowerLawLinear(x, y, power, fixedPower, coefPositive)
+    else:
+        # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
+        if power is None:
+            raise ValueError("Power must be provided if fixedPower is True")
+        coef = np.sum(x**power * y) / np.sum(x**(2 * power))
+        if coefPositive and coef < 0:
+            print("Coefficient is negative, setting to zero")
+            coef = 0
+    return (coef, power)
+
+# TODO: Handle if fit fails
+# TODO: Bounds for power if fitting damping
+def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = False): #sometimes gives terrible fits because data is noisy but never fails
+    """
+    Fits a power law of the form y = ax^n to a list of (x, y) points. If n is not provided, it will be estimated from the data using linear regression on the log-log scale.
+
+    Parameters:
+        List of (x, y) points.
+        n (float): Exponent of the power law (can be positive or negative or zero).
+    Returns:
+        coef (float): Coefficient of the power law.
+    """
+    bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    mask = x > 0
+    x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
+    y = y[mask]
+    if not fixedPower:
+        slope, intercept, _, _, _ = linregress(np.log(x), np.log(np.abs(y))) #we lose sign here but correct it later
+        power = slope
+        print(f"Power law exponent estimated from data: {power}")
+        coef = np.exp(intercept)
+        if np.sum(y < 0) > np.sum(y >= 0): # Determine dominant sign of y
+            coef *= -1  # Flip sign if most y values are negative
         if power > bounds:
             power = bounds
     else:
         # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
         if power is None:
             raise ValueError("Power must be provided if fixedPower is True")
+        print(f"Power law here: {power}")
         coef = np.sum(x**power * y) / np.sum(x**(2 * power))
         if coefPositive and coef < 0:
             print("Coefficient is negative, setting to zero")

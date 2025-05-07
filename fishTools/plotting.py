@@ -5,6 +5,34 @@ import numpy as np
 import math
 import seaborn as sns
 
+def giveSecondAxis(ax, scalingFactor, xlabel=None, logScale=False):
+    ax2 = ax.twiny()
+    ax2.set_xlim(ax.get_xlim())
+    if logScale:
+        ax2.set_xscale("log")
+    x_min, x_max = ax.get_xlim()
+
+    # Define custom tick positions manually (within log space)
+    ticks = ax.get_xticks()
+    ticks = ticks[(ticks > x_min) & (ticks < x_max)]  # exclude boundaries
+
+    # Add custom tick (if in range)
+    custom_tick = 4 * np.pi/scalingFactor #2 pi divided by a 50 cm fish
+    if x_min < custom_tick < x_max:
+        ticks = np.append(ticks, custom_tick)
+    ticks = np.unique(np.sort(ticks))
+    ax2.set_xticks(ticks)
+    labels = []
+    for t in ticks:
+        if np.isclose(t, custom_tick, rtol=1e-2):
+            labels.append(r"$4\pi$")
+        else:
+            labels.append(f"{t * scalingFactor:.2f}")  # scientific for log scale
+    ax2.set_xticklabels(labels)
+    if xlabel is not None:
+        ax2.set_xlabel(xlabel)
+    return ax2
+
 def plotParams(axes, qRange, fitParams, logLog = False, **kwargs):
     """
     Plots the fit parameters of a sum of 2 exponential fit.
@@ -127,6 +155,10 @@ def plotDispersion(ax, dispersion, frequenciesSorted, **kwargs):
 
     tMax = dispersion.shape[0] #ie the total number of iterations
     sns.heatmap(dispersion, cmap="plasma", cbar=True, ax=ax) #inferno and plasma is also a good choice
+
+    xticks = ax.get_xticks()
+    stride = max(len(xticks) // 6, 1)  # show ~6 x-ticks max
+    ax.set_xticks(xticks[::stride])
 
     d = 30 # yRange would be -tMax//d to tMax//d
     mid = tMax // 2

@@ -11,11 +11,12 @@ import csv
 from analysisClass import shapeAnalysis
 
 import init_phycalc
-from fishTools.fileManagement import createFolder, REPO_PATH
+from fishTools.fileManagement import createFolder, REPO_PATH, loadDictFromCSV
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 
 N, iterations = 20000, 15000
+nRealizations = 1
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
@@ -36,27 +37,20 @@ folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""
 
-endClip = 200 # clip the last 200 iterations
-startClip = 100 # clip the first 100 iterations
+loadParams = False
+if loadParams:
+    params = loadDictFromCSV(f"{folder}{fileName}params.csv")
 
-
-""" #to load params
-with open(f"{folder}{fileName}params.csv", 'r') as f:
-    reader = csv.reader(f)
-    keys = next(reader)  # Read the first row as keys
-    values = next(reader)  # Read the second row as values
-    params = dict(zip(keys, values))
-"""
+startClip, endClip = 100, 200 # clip the first 100 iterations and the last 200 iterations
 skipTheseSeeds = []
-"""
 shapeAnalysisObjects = []
-for seed in range(1):
+for seed in range(nRealizations):
     shapes = []
     with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
         try:
             while True:
                 # Load each object until EOFError is raised
-                position, orient, shape = pickle.load(f)
+                _, _, shape = pickle.load(f)
                 shapes.append(shape)
         except EOFError:
             pass
@@ -67,20 +61,20 @@ for seed in range(1):
         shapes = np.array(shapes[startClip:]) # do not clip the end because run was successful
     else:
         shapes = np.array(shapes[startClip:len(shapes) - endClip])
-    shapeAnalysisObjects.append(shapeAnalysis(shapes, dt = 1)) #the analysis object will automatically deduce the iterations from the shape data
+    shapeAnalysisObjects.append(shapeAnalysis(shapes = shapes, dt = 1)) #the iterations will be deduced from the shape data
     print(f"Done reading file {seed}")
 
-radii = [analysisObject.computeShapeDeviations() for analysisObject in shapeAnalysisObjects]
-meanRadius = np.mean(radii)
-flockSpeed = params['v0']/meanRadius
-print(f"With mean radius of {meanRadius:.2f}, we can calculate up to {int(2*np.pi*meanRadius)} modes")
-"""
+radii = [analysisObject.meanRadius for analysisObject in shapeAnalysisObjects]
+meanRadiusOverall = np.mean(radii)
+flockSpeed = params['v0']/meanRadiusOverall
+print(f"With mean radius of {meanRadiusOverall:.2f}, we can calculate up to {int(2*np.pi*meanRadiusOverall)} modes")
+
 
 modeMin, modeMax = 2, 150
 qArray = np.arange(modeMin, modeMax, dtype=float)
 whichZero = 6
 fitModeMin, fitModeMax = 8, 130
-fitPowers = [-4, -2, 0, 1, 2, 1, 2] #powers for the power law of each fitting parameter
+fitPowers = [-4, -2, 0, 1, 2, 1, 2] #guesses for the powers for the power law of each fitting parameter
 
 #Create mean object and perform analysis for mean object
 # correlations = [analysisObject.computeCorrelations(modeMax) for analysisObject in shapeAnalysisObjects] #"shape" = (nRealizations, nModes, iters) where iters is different for each realization
@@ -100,7 +94,6 @@ fitPowers = [-4, -2, 0, 1, 2, 1, 2] #powers for the power law of each fitting pa
 # path = f"{folder}average/{fileName}"
 # makeAllAnalysisPlots(path, analysisDict)
 
-# %% 
 #Now for each individual run
 
 
@@ -122,9 +115,7 @@ print(f"Saved analysis data to {path}. Now making plots.")
 
 dict = np.load(f'{path}zero{whichZero}_analysis.npy', allow_pickle=True).item()
 print(f"Loaded analysis data from {path}.")
-# dict['fitParamsPowers'] = [-4, -4, -4, 1, 2, 1, 2]
-# print(dict['fitParamsPowerLawCoefs'])
-# dict['fitParamsPowerLawCoefs'] = [1,1,1,1,1,1,1]
+
 shapeObject = shapeAnalysis(shapes = None, correlationData = None, analysisDictionary = dict, dt = 1)
 flockSpeed = params['v0']/shapeObject.meanRadius
 

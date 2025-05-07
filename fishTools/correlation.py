@@ -35,13 +35,12 @@ def timeCorrelation(x):
 #     correlation = correlate(x, x, mode = 'full', method = 'fft')
 #     return correlation[n-1:]
 
-def dispersionCalculation(corrs, samplingRate=1):
+def dispersionCalculation(corrs, samplingRate = 1):
     """Here we are normalizing the dispersion by the sum of the absolute amplitudes of the FFT of the correlation.
     We could also normalize by the max which would give better peak detection."""
     #corrs should have shape qrange and tsequence
     tMax = corrs.shape[1] #ie the total number of iterations
     modeMax = corrs.shape[0]
-    samplingRate = 1
     dispersion = np.zeros(corrs.T.shape)
 
     for i in range(modeMax):
@@ -53,6 +52,7 @@ def dispersionCalculation(corrs, samplingRate=1):
     frequenciesSorted = np.fft.fftshift(frequencies) # Sort the FFT result to go from most negative to most positive frequency
     return (dispersion, frequenciesSorted)
 
+#TODO: Test this function
 def combineData(correlations):
     """
     Input: Correlations is a list of nRealizations number of np arrays of shape (nModes, iters) where iters is different for each realization.

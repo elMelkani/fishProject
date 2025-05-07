@@ -30,3 +30,10 @@ def writeRowsToCSV(filePath:str, rows) -> None:
         for row in rows:
             w.writerow(row)
     return
+
+def loadDictFromCSV(filePath:str) -> dict:
+    with open(filePath, 'r') as f:
+        reader = csv.reader(f)
+        keys = next(reader)  # Read the first row as keys
+        values = next(reader)  # Read the second row as values
+        return dict(zip(keys, values))

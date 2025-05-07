@@ -17,6 +17,7 @@ from tqdm import tqdm
 from simulationClass import fishSimulation
 
 import init_phycalc
+from fishSimulateFunctions import makerOrderParameterPlot
 from fishTools.fileManagement import createFolder, writeRowsToCSV, REPO_PATH
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
@@ -24,36 +25,6 @@ plt.rcParams['savefig.dpi'] = 300  #500 is nice
 plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
 plt.ioff() #turn off interactive mode
 figSize = (8.0, 4.5)
-
-#TODO: instead of success return the ending iteration. keep array of start and ends. make average out of all even those that failed.
-
-def combineData(correlations):
-    """
-    Input: Correlations is a list of nRealizations number of np arrays of shape (nModes, iters) where iters is different for each realization.
-    nRealizations here maybe reduced if some runs were too short.
-    Combine arrays of different lengths by calculating the mean and standard deviation for each index across all arrays.
-    """
-    #TODO: Move to fishtools. Make test file to plot to check if it works well
-    maxCols = max(arr.shape[1] for arr in correlations)
-    means = []
-    stds = []
-
-    for col in range(maxCols):
-        # Collect slices from all arrays that have this column
-        colValues = np.array([arr[:, col] for arr in correlations if arr.shape[1] > col])
-
-        # Compute mean and std along axis=0 (across arrays)
-        meanCol = np.mean(colValues, axis=0)
-        stdColReal = np.std(colValues.real, axis=0, ddof=1 if colValues.shape[0] > 1 else 0)
-        stdColImag = np.std(colValues.imag, axis=0, ddof=1 if colValues.shape[0] > 1 else 0)
-        # we use ddof=1 for sample std deviation, but if only one realization, we set it to 0
-
-        means.append(meanCol)
-        stds.append(stdColReal + 1j*stdColImag)  # Combine real and imaginary stds. In this way of calculating std we are taking real and imag parts to be independent.
-    
-    meanCorrelationPerQ = np.stack(means, axis=1) #shape = (nModes, maxCols)
-    deviationPerQ = np.stack(stds, axis=1) #shape = (nModes, maxCols)
-    return meanCorrelationPerQ, deviationPerQ
 
 def launchCompute(seed):
     createFolder(f'{folder}run{seed}')
@@ -71,18 +42,9 @@ def launchCompute(seed):
                 successBool, endIter, polarizations, millings, nShapes = e.value  # Capture the returned value
                 break  # Exit loop when generator is exhausted
     print(f"Final success of run {seed}: {successBool}")
-    fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
-    fig.suptitle(f"Polarization and milling order parameter of sim: $N={N}$, iters = {iterations}.")
-    ax.plot(polarizations, label = "Polarization")
-    ax.plot(millings, label = "Milling")
-    ax.plot(nShapes, label = "1/(no. of Shapes)")
-    if endIter > endClip:
-        ax.axvline(endIter - endClip)
-    ax.legend()
-    ax.set_xlabel("Iteration")
-    ax.set_ylabel("Order parameter")
-    plt.savefig(f"{folder}run{seed}/{fileName}{seed}_order")
-    plt.close()
+    fig = makerOrderParameterPlot(polarizations, millings, nShapes)
+    fig.savefig(f"{folder}run{seed}/{fileName}{seed}_order", dpi = 500, bbox_inches="tight")
+    fig.close()
     return (successBool, endIter)
 
 saveFile = True
@@ -111,8 +73,6 @@ params = {
     "iterations": iterations,
     "alphaParameter": 0.3
 }
-
-startClip, endClip = 100, 200 # clip the first 100 iterations and last 200 iterations
 
 newF = 'may5'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")

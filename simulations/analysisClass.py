@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from matplotlib.pylab import f
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
@@ -9,7 +8,7 @@ from scipy import fft, signal
 import init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation
 from fishTools.fitting import getFit, processParameters, fitPowerLaw
-from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice
+from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
 plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
@@ -24,6 +23,8 @@ class shapeAnalysis:
     def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
 
         # Initialize everything to None
+        self.GSD = None # scaling factor in m/pixel
+        self.characteristicString = None # string to be used in plots
         self.hQs = None # height deviations as a function of q and t
         self.meanRadius = None # mean radius of flock
         self.correlations = None # correlations of the height deviations
@@ -186,12 +187,18 @@ class shapeAnalysis:
 
     # Shape statistics plotting functions
     #TODO: Make second axis of q in inverse meters
-    
+
+    def prepareForPlot(self):
+        if self.GSD is None:
+            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$]"
+        else:  
+            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f} = {self.meanRadius * self.GSD:.2f} m$]"
+
     def figAutoCorrelations(self, path, qArray, particularQs = []): 
         counter, until = 0, 0 #tracking for loop
         r, c = 2, 3 #rows and columns
         modeMax = qArray[-1]
-        plotTitle = f"Time-correlations $C_n(t) = \\langle \\Delta_n(\\tau)\\Delta^*_n(t+\\tau) \\rangle_\\tau $ [$\\langle R \\rangle = {self.meanRadius:.2f}$]"
+        plotTitle = f"Time-correlations $C_n(t) = \\langle \\Delta_n(\\tau)\\Delta^*_n(t+\\tau) \\rangle_\\tau${self.characteristicString}"
         while until != -1:
             if counter + r*c < modeMax:
                 until = counter + r*c
@@ -238,14 +245,19 @@ class shapeAnalysis:
         # Other alternative is 
         # latex_expr = r"$C_n(0) = \langle \Delta_n(\tau)\Delta^*_n(\tau) \rangle_t$"
         # plt.suptitle(f"Power function {latex_expr} where <R> = {self.meanRadius:.2f}")
-        plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau $ [$\\langle R \\rangle = {self.meanRadius:.2f}$]")
+        plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau${self.characteristicString}")
         plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev")
-        plt.loglog(qArray, coef * qArray**(power), label = rf"{coef:.2e}$q^{{{power:.2e}}}$")
+        plt.loglog(qArray, coef * qArray**(power), label = rf"{coef:.2e}$q^{{{power:.2f}}}$")
         plt.legend()
         devs = abs(self.correlationDeviations[2:,0]) #always skip 0 and 1 mode for plotting
         plt.fill_between(qArray, amps - devs, amps + devs, color="b", alpha=0.1)
         plt.ylabel("$C_n(0)$")
-        plt.xlabel("Mode number")
+        plt.xlabel("Mode number $n$")
+
+        if self.GSD is not None:
+            scalingFactor = 1/(self.meanRadius * self.GSD)
+            giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$", logScale = True)
+
         plt.savefig(rf'{path}power')
         plt.close()
 
@@ -255,8 +267,8 @@ class shapeAnalysis:
 
         fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = tuple(1.3*np.array(figSize)))
         fittingFormula = r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
-        fig.suptitle(f"Fit parameters of{fittingFormula} [$\\langle R \\rangle = {self.meanRadius:.2f}$]")
-        plotOptions = {"xlabel": "mode number $n$"}
+        fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
+        plotOptions = {"xlabel": "Mode number $n$"}
         plotParams(axs, qArray, complexExpFit[2:], **plotOptions)
 
         for i in range(7):
@@ -266,38 +278,47 @@ class shapeAnalysis:
                 axisInd = 1
             elif i ==4 or i==6:
                 axisInd = 2
-            axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]}}}$')
+            axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$')
 
         axs[0].set_yscale("log") #TODO: Maybe use symlog to accomodate negative values
         axs[1].plot(qArray, qArray*flockSpeed, "--", label=r'$\omega = v_0 q$' )
         for i in range(3):
             axs[i].legend()
+            if self.GSD is not None:
+                scalingFactor = 1/(self.meanRadius * self.GSD)
+                giveSecondAxis(axs[i], scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
 
         addLabel = ''
         if zoom:
             addLabel = '_zoomed'
             allValues = np.concatenate((powerLawFits[0], powerLawFits[1], powerLawFits[2]), axis=0) #Concatenate all y axis values
             allValues = [v for v in allValues if v > 0] # Remove negative values from allValues because its a loglog plot
-            axs[0].set_ylim([min(allValues), max(allValues)])
+            if allValues != []:
+                axs[0].set_ylim([min(allValues), max(allValues)])
             allValues = np.concatenate((powerLawFits[3], powerLawFits[5]), axis=0) #Concatenate all y axis values
             axs[1].set_ylim([min(allValues), max(allValues)])
             allValues = np.concatenate((powerLawFits[4], powerLawFits[6]), axis=0) #Concatenate all y axis values
             axs[2].set_ylim([min(allValues), max(allValues)])
 
-        fig.savefig(rf'{path}_params{addLabel}')
+        fig.savefig(rf'{path}params{addLabel}')
         plt.close()
 
     def figDispersion(self, path, qArray, particularQs = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
         dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
-        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate=1)
+        dt = self.tSequence[1] - self.tSequence[0] #1 for simulations and 1/60 for experiments
+        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/dt)
         plotOptions = {
-            'title': f"Dispersion {dispersionFormula} [$\\langle R \\rangle = {self.meanRadius:.2f}$]",
-            'xlabel': "Mode number $q$",
+            'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
+            'xlabel': "Mode number $n$",
             'ylabel': r"Frequency $\omega$ (iteration/second inverse)"}
     #TODO: Compatibility in time units of sims and exps
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)
+        if self.GSD is not None:
+            scalingFactor = 1/(self.meanRadius * self.GSD)
+            giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+
         plt.savefig(rf'{path}dispersion')
         plt.close()
 
@@ -309,5 +330,5 @@ class shapeAnalysis:
 
             fig, ax = plt.subplots(constrained_layout=True, figsize = figSize)
             ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
-            plt.savefig(rf'{path}dispersion_q{q}')
+            plt.savefig(rf'{path}_dispersion_q{q}')
             plt.close()
