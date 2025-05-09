@@ -14,16 +14,25 @@ plt.rcParams['savefig.dpi'] = 300  #500 is nice
 plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
 plt.ioff() #turn off interactive mode
 figSize = (8.0, 4.5)
+figSize2 = (10.5, 6.0) #for plots with 3 columns
 
-def cartesian2polar(contour):
-        return np.linalg.norm(contour,axis=1), np.arctan2(contour[:,1], contour[:,0])
+def cartesian2polar(contour, checkClockwise = False):
+    # turns out correcting the order is not important. So we keep checkClockwise as False.
+    rs, thetas =  np.linalg.norm(contour,axis=1), np.arctan2(contour[:,1], contour[:,0])
+    if checkClockwise:
+        dtheta = (thetas[1]- thetas[0])% (2*np.pi) #if thetas[1] is slightly more anticlockwise than thetas[0] this is a small number. otherwise it is near 2pi
+        print(f"Theta big is {thetas[1]} and theta small is {thetas[0]}")
+        if dtheta > np.pi: # going clockwise
+            print("Contour points are not in counterclockwise order, correcting them.")
+            cartesian2polar(contour[::-1], checkClockwise) #reverse the points and send back
+    return rs, thetas
 
 class shapeAnalysis:
     # There are three mutually exclusive ways to create the object. Shapes, correlations, or dictionary of analysis. The other two should be None.
     def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
 
         # Initialize everything to None
-        self.GSD = None # scaling factor in m/pixel
+        self.GSD = 1 # scaling factor in m/pixel
         self.characteristicString = None # string to be used in plots
         self.hQs = None # height deviations as a function of q and t
         self.meanRadius = None # mean radius of flock
@@ -35,6 +44,7 @@ class shapeAnalysis:
         self.fittingFunctions = None # created from tSequence and the fit parameters
         self.fitParamsPowerLawCoefs = None # coefficients of the power law fits on the parameters of the fitting functions
         self.fitParamsPowers = None # corresponding powers of the power law fits
+        self.meanShape = None # mean shape of the flock
 
         if shapes is None and correlationData is None and analysisDictionary is not None: #build from dictionary
             self.hQs = analysisDictionary["hQs"]
@@ -105,7 +115,8 @@ class shapeAnalysis:
         if signalProcess: #filter out the signal
             b, a = signal.butter(1, 1., fs = 60., btype='low', analog=False)
             rFiltered = np.empty((iterations, 1000))
-        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False)
+        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing and hence points should be in counterclockwise direction.
+        #TODO: I think we need endpoint because shapely returns list of points with end point equalling start point
         rRaw = np.empty((iterations, 1000))
         for i in range(iterations):
             if self.shapes[i].geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
@@ -126,21 +137,21 @@ class shapeAnalysis:
             if signalProcess:
                 rFiltered[i] = signal.filtfilt(b, a, rRaw[i], axis=0)
             #spectres_TF_r[i] = fft.rfft(dynamic_r[i], norm='forward').T #r as a function of q now
-        meanShape = np.mean(rRaw, axis=0) #this mean is over time
+        meanShape = np.mean(rRaw, axis=0) #this mean is over time. rRaw has shape (iterations, 1000)
         meanRadius = np.mean(meanShape) #this mean is over angles
-        #TODO: Plot meanShape to see average shape
         print(f"Mean radius is {meanRadius:.2f}")
         hQs = fft.rfft(rRaw - meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
         hQs[:,1:] *= 2 #To account for negative frequencies which have the same amplitude because we are dealing with real function.
 
         self.meanRadius = meanRadius
         self.hQs = hQs
+        self.meanShape = meanShape
         return meanRadius
     
     def computeCorrelations(self, modeMax):
         correlations = []
         for i in range(modeMax):
-            corr = timeCorrelation(self.hQs[:,i])
+            corr = timeCorrelation(np.conj(self.hQs[:,i])) #see time correlation defintion to see why we conjugate hQs.
             correlations.append(corr)
         self.correlations = np.array(correlations)
         self.correlationDeviations = np.zeros((modeMax, self.iterations)) #zero standard deviation since single run
@@ -185,11 +196,44 @@ class shapeAnalysis:
         self.fitParamsPowers = optimalFitPowers
         return fittingCoefs
 
-    # Shape statistics plotting functions
-    #TODO: Make second axis of q in inverse meters
+    def meanShapeAnalysis(self, path):
+        meanShapeQs = fft.rfft(self.meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
+        interpolationPoints = self.meanShape.shape[0]
+        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing
 
+        coords = np.zeros((interpolationPoints, 2))
+        for i, angle in enumerate(angleArray):
+            xyz = self.meanShape[i]*np.array([np.cos(angle),np.sin(angle)])
+            coords[i] = self.GSD*xyz
+
+        x, y = coords[:, 0], coords[:, 1]
+        fig, axs = plt.subplots(1, 3, figsize=figSize2, tight_layout=True)
+        axs[0].set_title('Mean shape')
+        axs[0].scatter(x, y, s=1)
+        axs[0].autoscale() #to accomodate all data points
+        axs[0].set_aspect('equal', adjustable='datalim')
+        axs[0].set_xlabel('Position (m.)')
+        axs[0].set_ylabel('Position (m.)')
+        meanShapeQs = fft.rfft(self.meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
+        qAbs = np.abs(meanShapeQs)
+        qAbs = qAbs/np.sum(qAbs)
+
+        for i in range(1, 3):
+            axs[i].set_title('Mean shape Fourier coefficients')
+            axs[i].set_xlabel(r'Mode number $n$')
+            axs[i].set_ylabel(r'Relative size of $|\langle r_n \rangle$|')
+            axs[i].plot(qAbs)
+            axs[i].set_yscale('log')
+            axs[i].grid(True)
+
+        axs[1].set_xscale('log')
+
+        plt.savefig(rf'{path}shapes')
+        plt.close(fig)
+    
+    # Shape statistics plotting functions
     def prepareForPlot(self):
-        if self.GSD is None:
+        if self.GSD == 1:
             self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$]"
         else:  
             self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f} = {self.meanRadius * self.GSD:.2f} m$]"
@@ -254,7 +298,7 @@ class shapeAnalysis:
         plt.ylabel("$C_n(0)$")
         plt.xlabel("Mode number $n$")
 
-        if self.GSD is not None:
+        if not self.GSD == 1:
             scalingFactor = 1/(self.meanRadius * self.GSD)
             giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$", logScale = True)
 
@@ -265,7 +309,7 @@ class shapeAnalysis:
         complexExpFit = processParameters(self.complexExpFitParams, "byOmega").copy()
         powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
 
-        fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = tuple(1.3*np.array(figSize)))
+        fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = figSize2)
         fittingFormula = r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
         fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
         plotOptions = {"xlabel": "Mode number $n$"}
@@ -281,10 +325,10 @@ class shapeAnalysis:
             axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$')
 
         axs[0].set_yscale("log") #TODO: Maybe use symlog to accomodate negative values
-        axs[1].plot(qArray, qArray*flockSpeed, "--", label=r'$\omega = v_0 q$' )
+        axs[1].plot(qArray, qArray*flockSpeed, "--", label=f"$\omega = v_0 q = {flockSpeed/self.GSD:.2e}q$")
         for i in range(3):
             axs[i].legend()
-            if self.GSD is not None:
+            if not self.GSD == 1:
                 scalingFactor = 1/(self.meanRadius * self.GSD)
                 giveSecondAxis(axs[i], scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
 
@@ -312,7 +356,7 @@ class shapeAnalysis:
             'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
             'xlabel': "Mode number $n$",
             'ylabel': r"Frequency $\omega$ (iteration/second inverse)"}
-    #TODO: Compatibility in time units of sims and exps
+
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)
         if self.GSD is not None:

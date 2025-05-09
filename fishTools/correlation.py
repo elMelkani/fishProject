@@ -15,7 +15,8 @@ def timeCorrelation(x):
     """
     n = len(x)
     x = x - np.mean(x)       # Demean the time series
-    correlation = correlate(x, x, mode = 'full', method = 'fft')
+    correlation = correlate(x, x, mode = 'full', method = 'fft') # computes z[l] = sum_l x[l] x*[l-k]
+    #When computing correlation for h we want h* to be ahead of h to see positive modes. See latex notes.
     normalizer = np.linspace(n, 1, num=n, endpoint=True) # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
     return correlation[n-1:]/normalizer #Returns only non-negative lags.
 

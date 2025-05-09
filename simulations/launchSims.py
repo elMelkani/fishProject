@@ -5,7 +5,6 @@ from sys import platform
 # import argparse
 # import getpass
 import os
-# from os.path import join
 import pickle
 from multiprocessing import Pool
 
@@ -31,7 +30,6 @@ def launchCompute(seed):
     temp = params.copy()
     temp['seed'] = seed
     simulator = fishSimulation(temp)
-
     gen = simulator.simulateContinuous() #create a generator
     with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "wb") as f: #use ab to append
         while True:
@@ -42,9 +40,9 @@ def launchCompute(seed):
                 successBool, endIter, polarizations, millings, nShapes = e.value  # Capture the returned value
                 break  # Exit loop when generator is exhausted
     print(f"Final success of run {seed}: {successBool}")
-    fig = makerOrderParameterPlot(polarizations, millings, nShapes)
+    fig = makerOrderParameterPlot(polarizations[:endIter], millings[:endIter], nShapes[:endIter])
     fig.savefig(f"{folder}run{seed}/{fileName}{seed}_order", dpi = 500, bbox_inches="tight")
-    fig.close()
+    plt.close(fig)
     return (successBool, endIter)
 
 saveFile = True
@@ -66,18 +64,17 @@ params = {
     "dt": 1.0,
     "v0": 0.1, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
-    "alpha": np.pi*250/180, #field of perception
-    "omega": np.pi*20/180, #max turning speed in radians per unit time
+    "alpha": np.pi*270/180, #field of perception
+    "omega": np.pi*15/180, #max turning speed in radians per unit time
     "L": 2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3
 }
 
-newF = 'may5'
+newF = 'may9'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
-
 fileName = ""
 
 if __name__ == '__main__':
@@ -87,5 +84,4 @@ if __name__ == '__main__':
         healthParametersOfAll = pool.map(launchCompute, list(range(numRealizations))) #use integers 0 to numRealizations as the seed value
         successList, endIters = zip(*healthParametersOfAll)
         # successList = pool.map(launchCompute, list(range(numRealizations))) #use integers 0 to numRealizations as the seed value
-        # successList = zip(*healthParametersOfAll)
     writeRowsToCSV(f"{folder}{fileName}successes.csv", [successList, endIters]) #write the booleans of whether the runs were a success and should be data analysed. Also Final value of the iteration where run ended

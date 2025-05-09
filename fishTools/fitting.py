@@ -216,7 +216,8 @@ def fitPowerLaw(x, y, power = None, fixedPower = False, coefPositive = False):
     Returns:
         coef (float): Coefficient of the power law.
     """
-    bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    upperBound = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    lowerBound = -6.0
     mask = x > 0
     x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
     y = y[mask]
@@ -228,8 +229,10 @@ def fitPowerLaw(x, y, power = None, fixedPower = False, coefPositive = False):
             popt, _ = curve_fit(power_law, x, yFit, p0 = [1/(x[0]**guessPower), guessPower], method='trf', loss='soft_l1', f_scale = 1.0) #soft l1 loss function to reduce the influence of outliers
             coef, power = popt
             coef = coef * y[0]  # Adjust coefficient to match the original scale
-            if power > bounds:
-                power = bounds
+            if power > upperBound:
+                power = upperBound
+            if power < lowerBound:
+                power = lowerBound
         except RuntimeError as e:
             print(f"Fit failed trying linear: {e}")
             coef, power = fitPowerLawLinear(x, y, power, fixedPower, coefPositive)
@@ -255,7 +258,8 @@ def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = Fal
     Returns:
         coef (float): Coefficient of the power law.
     """
-    bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    upperBound = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    lowerBound = -6.0
     mask = x > 0
     x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
     y = y[mask]
@@ -266,8 +270,10 @@ def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = Fal
         coef = np.exp(intercept)
         if np.sum(y < 0) > np.sum(y >= 0): # Determine dominant sign of y
             coef *= -1  # Flip sign if most y values are negative
-        if power > bounds:
-            power = bounds
+        if power > upperBound:
+            power = upperBound
+        if power < lowerBound:
+            power = lowerBound
     else:
         # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
         if power is None:
