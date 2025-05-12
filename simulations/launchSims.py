@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-
 from sys import platform
 # import argparse
 # import getpass
 import os
 import pickle
 from multiprocessing import Pool
-
 import numpy as np
 import matplotlib.pyplot as plt
-
 from tqdm import tqdm
 
 from simulationClass import fishSimulation
@@ -20,10 +17,7 @@ from fishSimulateFunctions import makerOrderParameterPlot
 from fishTools.fileManagement import createFolder, writeRowsToCSV, REPO_PATH
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
-plt.rcParams['savefig.dpi'] = 300  #500 is nice
-plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
 plt.ioff() #turn off interactive mode
-figSize = (8.0, 4.5)
 
 def launchCompute(seed):
     createFolder(f'{folder}run{seed}')
@@ -45,34 +39,32 @@ def launchCompute(seed):
     plt.close(fig)
     return (successBool, endIter)
 
-saveFile = True
 if platform=='darwin': #mac
     numRealizations = 12
     nProcesses = min(numRealizations, 8)
 else:
     numRealizations = 12
     nProcesses = min(numRealizations, 25)
-    saveFile = True
 
-N, iterations = 16000, 50000
+N, iterations = 20000, 50000
 print(f"N: {N} & iters: {iterations}")
 
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
-    "ra": 6.05, #radius of attraction zone
+    "ra": 6.03, #radius of attraction zone
     "dt": 1.0,
     "v0": 0.1, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
-    "alpha": np.pi*270/180, #field of perception
-    "omega": np.pi*15/180, #max turning speed in radians per unit time
+    "alpha": np.pi*235/180, #field of perception
+    "omega": np.pi*20/180, #max turning speed in radians per unit time
     "L": 2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3
 }
 
-newF = 'may9'
+newF = 'may12'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

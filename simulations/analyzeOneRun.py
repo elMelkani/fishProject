@@ -2,27 +2,25 @@
 # -*- coding: utf-8 -*-
 import os
 import pickle
-from multiprocessing import Pool
 import numpy as np
 
 from tqdm import tqdm
-import csv
 
 from analysisClass import shapeAnalysis
 
 import init_phycalc
-from fishTools.fileManagement import createFolder, REPO_PATH, loadDictFromCSV
+from fishTools.fileManagement import REPO_PATH, loadDictFromCSV
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 
 iterations = 50000
-newF = 'test'
+newF = 'may11'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
-seed = 0
+seed = 1
 fileName = ""
 path = f"{folder}run{seed}/{fileName}"
 
-loadParams = False
+loadParams = True
 if loadParams:
     params = loadDictFromCSV(f"{folder}{fileName}params.csv")
 else:
@@ -55,7 +53,7 @@ if loadFromDict:
     shapeObject = shapeAnalysis(shapes = None, correlationData = None, analysisDictionary = dict, dt = 1)
 else:
     startClip = 100 # clip the first 100 iterations and the last 200 iterations
-    finalIter = 28000 # get from order plot
+    finalIter = 11000 # get from order plot
     shapes = []
     with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
         try:
@@ -78,22 +76,6 @@ else:
     # fig = makerOrderParameterPlot(polarizations, millings, nShapes)
     # fig.show()
 
-
-"""
-shapeAnalysisObjects[indexLoop].buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers)
-powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(shapeAnalysisObjects[indexLoop].fitParamsPowerLawCoefs, fitPowers)]
-newInits = np.array(powerLawFits).transpose()
-shapeAnalysisObjects[indexLoop].buildAfterCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits )  #use better initial conditions
-
-shapeObject = shapeAnalysisObjects[indexLoop]
-analysisDict = shapeAnalysisObjects[indexLoop].prepareAnalysisDict()
-
-np.save(f'{path}zero{whichZero}_analysis.npy', analysisDict)
-print(f"Saved analysis data to {path}. Now making plots.")
-"""
-
-
-
 flockSpeed = float(params['v0'])/shapeObject.meanRadius
 print(f"With mean radius of {shapeObject.meanRadius:.2f}, we can calculate up to {int(np.pi*shapeObject.meanRadius)} modes")
 
@@ -110,3 +92,8 @@ shapeObject.figParams(path, qArray, flockSpeed, zoom = True)
 shapeObject.figDispersion(path, qArray, particularQs = np.arange(2, fitModeMax, 3))
 shapeObject.figAutoCorrelations(path, qArray, particularQs = [])
 print(f"Done making plots for {path}")
+
+analysisDict = shapeObject.prepareAnalysisDict()
+
+np.save(f'{path}zero{whichZero}_analysis.npy', analysisDict)
+print(f"Saved analysis data to {path}.")

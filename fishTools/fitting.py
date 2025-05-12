@@ -266,7 +266,6 @@ def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = Fal
     if not fixedPower:
         slope, intercept, _, _, _ = linregress(np.log(x), np.log(np.abs(y))) #we lose sign here but correct it later
         power = slope
-        print(f"Power law exponent estimated from data: {power}")
         coef = np.exp(intercept)
         if np.sum(y < 0) > np.sum(y >= 0): # Determine dominant sign of y
             coef *= -1  # Flip sign if most y values are negative

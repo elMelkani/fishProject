@@ -4,7 +4,6 @@ import numpy as np
 from scipy import sparse
 from scipy.spatial import cKDTree
 import alphashape
-
 from tqdm import tqdm
 
 from fishSimulateFunctions import pointer, normalizeAngle, polarizationOrderParameter, millingOrderParameter
@@ -132,11 +131,10 @@ class fishSimulation:
         L = self.L
         v0 = self.v0
 
-
         success = True
         polarizations = np.zeros(self.iterations)
         millings = np.zeros(self.iterations)
-        nShapes = np.zeros(self.iterations)
+        shapePercentages = np.zeros(self.iterations)
         for i in tqdm(range(self.iterations), ascii=True):
             pos = self.pos
             orient = self.orient
@@ -168,13 +166,20 @@ class fishSimulation:
             #Health checks:
             if shape.geom_type == 'MultiPolygon': #two polygons detected, normally type is 'Polygon'
                 print(f"S{self.seed}: Contour breaks into several polygons at iteration {i}")
-                count = 0
+                areaTotal = 0
+                areaMax = 0
                 for polyIndex, polygon in enumerate(shape.geoms):
-                    print(f"S{self.seed}: Shape {polyIndex} has area {polygon.area}")
-                    count += 1
-                nShapes[i] = 1.0/count
-            else:
-                nShapes[i] = 1
+                    if polygon.area > areaMax:
+                        areaMax = polygon.area
+                    areaTotal += polygon.area
+                shapePercentages[i] = areaMax/areaTotal
+                print(f"S{self.seed}: Shapes broken with biggest shape having {shapePercentages[i]:2f} percentage area")
+                if shapePercentages[i] < 0.9:
+                    print(f"S{self.seed}: Flock too broken at iteration {i}")
+                    success = False
+                    break
+            else: #single shape so all area is 100% in it.
+                shapePercentages[i] = 1.0
             if polarizations[i] > 0.8:
                 print(f"S{self.seed}: Flock polarized at iteration {i}")
                 success = False
@@ -186,4 +191,4 @@ class fishSimulation:
 
             yield (pos, orient, shape)
         #When the generating loop is exhausted, we send health details of simulation
-        return (success, i, polarizations, millings, nShapes) 
+        return (success, i, polarizations, millings, shapePercentages) 

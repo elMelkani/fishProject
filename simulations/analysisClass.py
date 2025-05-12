@@ -31,6 +31,8 @@ class shapeAnalysis:
     # There are three mutually exclusive ways to create the object. Shapes, correlations, or dictionary of analysis. The other two should be None.
     def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
 
+        self.dt = dt
+
         # Initialize everything to None
         self.GSD = 1 # scaling factor in m/pixel
         self.characteristicString = None # string to be used in plots
@@ -151,7 +153,10 @@ class shapeAnalysis:
     def computeCorrelations(self, modeMax):
         correlations = []
         for i in range(modeMax):
-            corr = timeCorrelation(np.conj(self.hQs[:,i])) #see time correlation defintion to see why we conjugate hQs.
+            if self.dt > 0.2: #its a simulation
+                corr = timeCorrelation(self.hQs[:,i]) #see time correlation defintion to see why we conjugate hQs.
+            else:
+                corr = timeCorrelation(np.conj(self.hQs[:,i])) #see time correlation defintion to see why we conjugate hQs.
             correlations.append(corr)
         self.correlations = np.array(correlations)
         self.correlationDeviations = np.zeros((modeMax, self.iterations)) #zero standard deviation since single run
@@ -325,7 +330,12 @@ class shapeAnalysis:
             axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$')
 
         axs[0].set_yscale("log") #TODO: Maybe use symlog to accomodate negative values
-        axs[1].plot(qArray, qArray*flockSpeed, "--", label=f"$\omega = v_0 q = {flockSpeed/self.GSD:.2e}q$")
+        if self.dt < 0.2:
+            multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
+        else:
+            multiplier = flockSpeed #no corrections for simulation.
+
+        axs[1].plot(qArray, qArray*multiplier, "--", label=f"$\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
         for i in range(3):
             axs[i].legend()
             if not self.GSD == 1:
@@ -350,8 +360,7 @@ class shapeAnalysis:
     def figDispersion(self, path, qArray, particularQs = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
         dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
-        dt = self.tSequence[1] - self.tSequence[0] #1 for simulations and 1/60 for experiments
-        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/dt)
+        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt) #sampling rate is 1 for simulations and 1/60 for experiments
         plotOptions = {
             'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
             'xlabel': "Mode number $n$",

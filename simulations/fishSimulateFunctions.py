@@ -40,12 +40,13 @@ def getOrderParameters(poss, orients, shapes):
             nShapes[i] = 1.0/count
     return polarizations, millings, nShapes
 
+#TODO: Make plot of percentage area of largest shape.
 def makerOrderParameterPlot(polarizations, millings, nShapes):
     fig, ax = plt.subplots(constrained_layout=True, figsize = (16.0, 9)) # double the conventional size
     fig.suptitle("Polarization and milling order parameters")
     ax.plot(polarizations, label = "Polarization")
     ax.plot(millings, label = "Milling")
-    ax.plot(nShapes, label = "1/(no. of Shapes)")
+    ax.plot(nShapes, label = "Relative area of biggest shape")
     ax.set_xlim(0, len(polarizations))
     ax.legend()
     ax.set_xlabel("Iteration")

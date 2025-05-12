@@ -44,7 +44,7 @@ def doAllAnalysis(eventX):
     qArray = np.arange(modeMin, modeMax, dtype=float)
     fitModeMin, fitModeMax = 10, modeMax
     fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    flockSpeed = 0.25*shapeObject.GSD # 0.25 m/s converted back to pixels
+    flockSpeed = 0.25# 0.25 m/s
 
     shapeObject.computeCorrelations(modeMax)
     shapeObject.analyzeCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None)
@@ -76,5 +76,5 @@ if doForAll:
         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
         doAllAnalysis(eventX)
 else:
-    eventX = VideoHandler(year = 2022, month = "March", day = 4, number = 20, version = 0, N = 10)
+    eventX = VideoHandler(year = 2022, month = "March", day = 1, number = 13, version = 1, N = 10)
     doAllAnalysis(eventX)

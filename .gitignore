@@ -2,6 +2,7 @@
 ._*
 *.pyc
 *.csv
+*checkpoint.ipynb
 
 # folders:
 sde/BVP/*
