@@ -11,7 +11,6 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from simulationClass import fishSimulation
-
 import init_phycalc
 from fishSimulateFunctions import makerOrderParameterPlot
 from fishTools.fileManagement import createFolder, writeRowsToCSV, REPO_PATH
@@ -56,7 +55,7 @@ params = {
     "dt": 1.0,
     "v0": 0.1, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
-    "alpha": np.pi*235/180, #field of perception
+    "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
     "L": 2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
     "N": N,
@@ -64,7 +63,7 @@ params = {
     "alphaParameter": 0.3
 }
 
-newF = 'may12'
+newF = 'may14'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

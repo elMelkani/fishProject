@@ -8,7 +8,7 @@ import pandas as pd
 from analysisClass import shapeAnalysis
 
 import init_phycalc
-from fishTools.fileManagement import REPO_PATH, SHARED_PATH, createFolder
+from fishTools.fileManagement import SHARED_PATH, createFolder
 from fishTools.handler import VideoHandler
 
 def getModeMax(radius, gsd):
@@ -65,7 +65,7 @@ def doAllAnalysis(eventX):
     shapeObject.figAutoCorrelations(whereToSave, qArray, particularQs = [])
 
 whichZero = 6
-doForAll = False
+doForAll = True
 if doForAll:
     df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices_last.csv"), sep=';')
     for _, row in df.iterrows():
