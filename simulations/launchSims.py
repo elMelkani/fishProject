@@ -53,7 +53,7 @@ params = {
     "ro": 6.0, #radius of orientation zone
     "ra": 6.03, #radius of attraction zone
     "dt": 1.0,
-    "v0": 0.1, #should always be smaller than rr/dt
+    "v0": 0.15, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
     "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
@@ -63,7 +63,7 @@ params = {
     "alphaParameter": 0.3
 }
 
-newF = 'may14'
+newF = 'may16'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

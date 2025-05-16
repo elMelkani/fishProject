@@ -14,9 +14,13 @@ from fishTools.fileManagement import REPO_PATH, loadDictFromCSV
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 
 iterations = 50000
-newF = 'may13'
+####CHANGE THESE:
+newF = 'may16'
+seed = 8
+finalIter = 2000 # get from order plot
+###
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
-seed = 6
+
 fileName = ""
 path = f"{folder}run{seed}/{fileName}"
 
@@ -53,7 +57,6 @@ if loadFromDict:
     shapeObject = shapeAnalysis(shapes = None, correlationData = None, analysisDictionary = dict, dt = 1)
 else:
     startClip = 100 # clip the first 100 iterations and the last 200 iterations
-    finalIter = 7200 # get from order plot
     shapes = []
     with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
         try:
