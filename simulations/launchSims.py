@@ -51,11 +51,11 @@ print(f"N: {N} & iters: {iterations}")
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
-    "ra": 6.03, #radius of attraction zone
+    "ra": 6.08, #radius of attraction zone
     "dt": 1.0,
     "v0": 0.15, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
-    "alpha": np.pi*250/180, #field of perception
+    "alpha": np.pi*235/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
     "L": 2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
     "N": N,
@@ -63,7 +63,7 @@ params = {
     "alphaParameter": 0.3
 }
 
-newF = 'may16'
+newF = 'may19'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

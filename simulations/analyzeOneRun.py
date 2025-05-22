@@ -15,9 +15,9 @@ pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 
 iterations = 50000
 ####CHANGE THESE:
-newF = 'may16'
-seed = 8
-finalIter = 2000 # get from order plot
+newF = 'may19'
+seed = 3
+finalIter = 16000 # get from order plot
 ###
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 
