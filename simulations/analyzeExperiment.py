@@ -68,7 +68,31 @@ def doAllAnalysis(eventX, gsd):
     np.save(f'{whereToSave}analysis.npy', analysisDict)
     print(f"Saved analysis data to {whereToSave}.")
 
-whichZero = 6
+def doAllAnalysisSingle(eventX, gsd):
+    shapeObject, whereToSave = getShapeObject(eventX, gsd)
+    if shapeObject is None:
+        print("No shape object")
+        return
+
+    whereToSaveSingle = os.path.join(whereToSave, "singleExp/")
+    createFolder(whereToSaveSingle)
+    
+    modeMin, modeMax = 2, getModeMax(shapeObject.meanRadius, shapeObject.GSD) + 5
+    qArray = np.arange(modeMin, modeMax, dtype=float)
+    flockSpeed = 0.25# 0.25 m/s
+
+    shapeObject.computeCorrelations(modeMax)
+    shapeObject.fitTimeCorrelations(whichZero, modeMax, inits=None, mode = 'singleExp')
+    shapeObject.prepareForPlot()
+
+    shapeObject.figParamsSingle(whereToSaveSingle, qArray, flockSpeed)
+    shapeObject.figAutoCorrelations(whereToSaveSingle, qArray, particularQs = [])
+
+    analysisDict = shapeObject.prepareAnalysisDict()
+    np.save(f'{whereToSaveSingle}analysis.npy', analysisDict)
+    print(f"Saved analysis data to {whereToSaveSingle}.")
+
+whichZero = 4
 doForAll = True
 if doForAll:
     df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
@@ -79,7 +103,7 @@ if doForAll:
             continue
         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
         gsd = row['GSD'] # gsd = 0.01m per pixel
-        doAllAnalysis(eventX, gsd)
+        doAllAnalysisSingle(eventX, gsd)
 else:
     eventX = VideoHandler(year = 2022, month = "March", day = 1, number = 13, version = 1, N = 10)
     doAllAnalysis(eventX)

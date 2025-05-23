@@ -129,7 +129,7 @@ def residuals(params, x, y, mode='doubleExp', otherInfo = None):
     residuals1d[1:residuals1d.size:2] = diff.imag # in this way we have residuals = [ diffReal[0], diffImag[0], diffReal[1], diffImag[1], ...]
     return residuals1d
 
-def getFit(x, y, whichZero:int, pointsToKeep:int=1000, initParams = None, mode='doubleExp'):
+def getFit(x, y, whichZero:int, pointsToKeep:int=5000, initParams = None, mode = 'doubleExp'):
     """
     This is the master function that needs to be called. Fits y(x) with a function depending on mode selected.
 
@@ -170,37 +170,37 @@ def getFit(x, y, whichZero:int, pointsToKeep:int=1000, initParams = None, mode='
         eqn = formEquation(*complexExpFit)
     return (complexExpFit, errorsFit, fittedTime, fitter, eqn)
 
-def fitPowerLawOld(x, y, power = None, coefPositive = False):
-    """
-    Fits a power law of the form y = ax^n to a list of (x, y) points. If n is not provided, it will be estimated from the data using linear regression on the log-log scale.
+# def fitPowerLawOld(x, y, power = None, coefPositive = False):
+#     """
+#     Fits a power law of the form y = ax^n to a list of (x, y) points. If n is not provided, it will be estimated from the data using linear regression on the log-log scale.
 
-    Parameters:
-        List of (x, y) points.
-        n (float): Exponent of the power law (can be positive or negative or zero).
-    Returns:
-        coef (float): Coefficient of the power law.
-    """
-    bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
-    mask = x > 0
-    x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
-    y = y[mask]
-    if power is None:
-        slope, intercept, _, _, _ = linregress(np.log(x), np.log(np.abs(y))) #we lose sign here but correct it later
-        power = slope
-        print(f"Power law exponent estimated from data: {power}")
-        coef = np.exp(intercept)
-        if np.sum(y < 0) > np.sum(y >= 0): # Determine dominant sign of y
-            coef *= -1  # Flip sign if most y values are negative
-        if power > bounds:
-            power = bounds
-    else:
-        # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
-        print(f"Power law here: {power}")
-        coef = np.sum(x**power * y) / np.sum(x**(2 * power))
-        if coefPositive and coef < 0:
-            print("Coefficient is negative, setting to zero")
-            coef = 0
-    return (coef, power)
+#     Parameters:
+#         List of (x, y) points.
+#         n (float): Exponent of the power law (can be positive or negative or zero).
+#     Returns:
+#         coef (float): Coefficient of the power law.
+#     """
+#     bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+#     mask = x > 0
+#     x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
+#     y = y[mask]
+#     if power is None:
+#         slope, intercept, _, _, _ = linregress(np.log(x), np.log(np.abs(y))) #we lose sign here but correct it later
+#         power = slope
+#         print(f"Power law exponent estimated from data: {power}")
+#         coef = np.exp(intercept)
+#         if np.sum(y < 0) > np.sum(y >= 0): # Determine dominant sign of y
+#             coef *= -1  # Flip sign if most y values are negative
+#         if power > bounds:
+#             power = bounds
+#     else:
+#         # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
+#         print(f"Power law here: {power}")
+#         coef = np.sum(x**power * y) / np.sum(x**(2 * power))
+#         if coefPositive and coef < 0:
+#             print("Coefficient is negative, setting to zero")
+#             coef = 0
+#     return (coef, power)
 
 
 def power_law(x, c, n):
@@ -246,8 +246,6 @@ def fitPowerLaw(x, y, power = None, fixedPower = False, coefPositive = False):
             coef = 0
     return (coef, power)
 
-# TODO: Handle if fit fails
-# TODO: Bounds for power if fitting damping
 def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = False): #sometimes gives terrible fits because data is noisy but never fails
     """
     Fits a power law of the form y = ax^n to a list of (x, y) points. If n is not provided, it will be estimated from the data using linear regression on the log-log scale.

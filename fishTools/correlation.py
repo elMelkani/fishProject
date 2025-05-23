@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 from scipy.signal import correlate
 import numpy as np
+from scipy.interpolate import interp1d
 
 def timeCorrelation(x):
     """
@@ -36,22 +37,44 @@ def timeCorrelation(x):
 #     correlation = correlate(x, x, mode = 'full', method = 'fft')
 #     return correlation[n-1:]
 
-def dispersionCalculation(corrs, samplingRate = 1):
-    """Here we are normalizing the dispersion by the sum of the absolute amplitudes of the FFT of the correlation.
-    We could also normalize by the max which would give better peak detection."""
+def dispersionCalculation(corrs, samplingRate = 1, normalizeBy = None):
+    """Option "area" normalizes the dispersion by the sum of the absolute amplitudes of the FFT of the correlation.
+    "max" gives better peak detection."""
     #corrs should have shape qrange and tsequence
     tMax = corrs.shape[1] #ie the total number of iterations
     modeMax = corrs.shape[0]
     dispersion = np.zeros(corrs.T.shape)
 
-    for i in range(modeMax):
-        fftResult = np.fft.fft(corrs[i, :])
+    for q in range(modeMax):
+        fftResult = np.fft.fft(corrs[q, :])
         absoluteAmplitudes = np.abs(np.fft.fftshift(fftResult))**2
-        normalizer = np.sum(absoluteAmplitudes)
-        dispersion[:,i] = absoluteAmplitudes/normalizer
+        if normalizeBy is None:
+            normalizer = 1
+        elif normalizeBy == "area":
+            normalizer = np.sum(absoluteAmplitudes)
+        elif normalizeBy == "max":
+            normalizer = np.max(absoluteAmplitudes)
+        dispersion[:,q] = absoluteAmplitudes/normalizer
     frequencies = np.fft.fftfreq(tMax, d=1/samplingRate)
     frequenciesSorted = np.fft.fftshift(frequencies) # Sort the FFT result to go from most negative to most positive frequency
     return (dispersion, frequenciesSorted)
+
+def getCommonInterpolation(xs, ys, numPoints = 500, interpolationType = 'linear'):
+    """
+    xs: list of x arrays of different lengths sampled at different times
+    ys: list of y arrays of corresponding values
+    numPoints: number of points to interpolate to
+    """
+    xMin = max(xn.min() for xn in xs)# avoid extrapolation
+    xMax = min(xn.max() for xn in xs)
+    xCommon = np.linspace(xMin, xMax, numPoints)
+    y_interp_list = []
+    for xn, yn in zip(xs, ys):
+        interp_fn = interp1d(xn, yn, kind = interpolationType, bounds_error=False, fill_value = np.nan)
+        y_interp = interp_fn(xCommon) # interpolates this pair of x and y into the common x
+        y_interp_list.append(y_interp)
+    Y = np.vstack(y_interp_list)  # shape: (num_curves, num_points)
+    return xCommon, Y
 
 #TODO: Test this function
 def combineData(correlations):

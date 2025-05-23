@@ -81,6 +81,7 @@ class shapeAnalysis:
     def prepareAnalysisDict(self):
         analysis = {
             "hQs": self.hQs,
+            "meanShape": self.meanShape,
             "tSequence": self.tSequence,
             "meanRadius": self.meanRadius,
             "correlations": self.correlations,
@@ -151,6 +152,7 @@ class shapeAnalysis:
         return meanRadius
     
     def computeCorrelations(self, modeMax):
+        #TODO: Incorporate clockwise vs counterclockwise
         correlations = []
         for i in range(modeMax):
             if self.dt > 0.2: #its a simulation
@@ -162,25 +164,34 @@ class shapeAnalysis:
         self.correlationDeviations = np.zeros((modeMax, self.iterations)) #zero standard deviation since single run
         return self.correlations
     
-    def fitTimeCorrelations(self, whichZero, modeMax, inits=None):
-        complexExpFit = np.zeros((modeMax, 7)) #for each mode
+    def fitTimeCorrelations(self, whichZero, modeMax, inits=None, mode = 'doubleExp'):
+        if mode == 'doubleExp':
+            nParams = 7 #7 parameters for double exponential fit
+        elif mode == 'singleExp':
+            nParams = 3 #3 parameters for single exponential fit
+        complexExpFit = np.zeros((modeMax, nParams)) #for each mode
         errorsFit = np.zeros((modeMax,1))
         fittedTimes = np.zeros(modeMax)
         fitters = []
         for i in range(modeMax):
             if i==0 or i==1: #we will not fit for these.
-                complexExpFit[i], errorsFit[i], fittedTimes[i] = np.zeros(7), 0, self.iterations - 1
+                complexExpFit[i], errorsFit[i], fittedTimes[i] = np.zeros(nParams), 0, self.iterations - 1
                 fitters.append(np.zeros(self.iterations))
                 continue
             corr = self.correlations[i]
-            if inits is None: #we dont take inits for zero mode
-                initParams = np.array([corr[0].real, corr[0].real, 0, 1, 1, -1, 1])
+            if inits is None: # we guess some initial conditions
+                if nParams == 3:
+                    initParams = np.array([corr[0].real, 1, 1])
+                elif nParams == 7:
+                    initParams = np.array([corr[0].real, corr[0].real, 0, 1, 1, -1, 1])
             else:
-                initParams = inits[i-1]
-            (complexExpFit[i], errorsFit[i], fittedTimes[i], fitter, eqn) = getFit(self.tSequence, corr, whichZero, 6000, initParams)
+                initParams = inits[i-1] #conventionally inits provided start from mode 1
+            (complexExpFit[i], errorsFit[i], fittedTimes[i], fitter, eqn) = getFit(self.tSequence, corr, whichZero, initParams = initParams, mode = mode)
             fitters.append(fitter)
-
-        self.complexExpFitParams = processParameters(complexExpFit, "byOmega").copy() #reorder the parameters
+        if nParams == 7:
+            self.complexExpFitParams = processParameters(complexExpFit, "byOmega").copy() #reorder the parameters
+        else:
+            self.complexExpFitParams = complexExpFit.copy()
         self.errorsFit = errorsFit
         self.fittedTimes = fittedTimes
         self.fittingFunctions = fitters
@@ -310,6 +321,35 @@ class shapeAnalysis:
         plt.savefig(rf'{path}power')
         plt.close()
 
+    def figDispersion(self, path, qArray, particularQs = []):
+        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
+        dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
+        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = "area") #sampling rate is 1 for simulations and 60 for experiments
+        plotOptions = {
+            'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
+            'xlabel': "Mode number $n$",
+            'ylabel': r"Frequency $\omega$ (iteration/second inverse)"}
+
+        fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
+        ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)
+        if self.GSD is not None:
+            scalingFactor = 1/(self.meanRadius * self.GSD)
+            giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+
+        plt.savefig(rf'{path}dispersion')
+        plt.close()
+
+        for q in particularQs:
+            plotOptions = {
+                'title': f"Dispersion slice {dispersionSliceFormula} at mode no. {q}",
+                'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
+                'ylabel': dispersionSliceFormula}
+
+            fig, ax = plt.subplots(constrained_layout=True, figsize = figSize)
+            ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
+            plt.savefig(rf'{path}_dispersion_q{q}')
+            plt.close()
+
     def figParams(self, path, qArray, flockSpeed, zoom = False):
         complexExpFit = processParameters(self.complexExpFitParams, "byOmega").copy()
         powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
@@ -356,32 +396,44 @@ class shapeAnalysis:
 
         fig.savefig(rf'{path}params{addLabel}')
         plt.close()
+    
+    def figParamsSingle(self, path, qArray, flockSpeed):
+        fitParams = self.complexExpFitParams[2:]
 
-    def figDispersion(self, path, qArray, particularQs = []):
-        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
-        dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
-        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt) #sampling rate is 1 for simulations and 1/60 for experiments
-        plotOptions = {
-            'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
-            'xlabel': "Mode number $n$",
-            'ylabel': r"Frequency $\omega$ (iteration/second inverse)"}
+        fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize = (18,6))
+        fittingFormula = r"$R e^{{ (i\omega-\lambda) t }}$"
+        fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
 
-        fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
-        ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)
-        if self.GSD is not None:
-            scalingFactor = 1/(self.meanRadius * self.GSD)
-            giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+        parameterNames = [r"$R$", r"$\omega$", r"$\lambda$"]
+        for ind in range(3):
+            ax = axes.flat[ind]
+            ax.scatter(qArray, fitParams[:,ind], label = parameterNames[ind])
+            coef1, power1 = fitPowerLaw(qArray[5:30], fitParams[:,ind][5:30])
+            ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
+            coef1, power1 = fitPowerLaw(qArray[30:], fitParams[:,ind][30:])
+            ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='g')
+            ax.set_xlabel("Mode number $n$")
 
-        plt.savefig(rf'{path}dispersion')
+            ymin = fitParams[:,ind].min()
+            ymax = fitParams[:,ind].max()
+            padding = 0.1 * (ymax - ymin)  # optional padding
+            if ind == 0: # do this before setting limits
+                ax.set_yscale('log')
+                ax.set_xscale('log')
+                ax.set_ylim(ymin, ymax + padding)
+            else:
+                ax.set_ylim(ymin - padding, ymax + padding)
+
+        if self.dt < 0.2:
+            multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
+        else:
+            multiplier = flockSpeed #no corrections for simulation.
+        axes[1].plot(qArray, qArray*multiplier, "--", label=f"$\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
+
+        for i in range(3):
+            axes[i].legend()
+            if not self.GSD == 1:
+                scalingFactor = 1/(self.meanRadius * self.GSD)
+                giveSecondAxis(axes[i], scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+        fig.savefig(rf'{path}paramsSingle')
         plt.close()
-
-        for q in particularQs:
-            plotOptions = {
-                'title': f"Dispersion slice {dispersionSliceFormula} at mode no. {q}",
-                'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
-                'ylabel': dispersionSliceFormula}
-
-            fig, ax = plt.subplots(constrained_layout=True, figsize = figSize)
-            ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
-            plt.savefig(rf'{path}_dispersion_q{q}')
-            plt.close()
