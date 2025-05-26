@@ -37,25 +37,30 @@ def timeCorrelation(x):
 #     correlation = correlate(x, x, mode = 'full', method = 'fft')
 #     return correlation[n-1:]
 
-def dispersionCalculation(corrs, samplingRate = 1, normalizeBy = None):
-    """Option "area" normalizes the dispersion by the sum of the absolute amplitudes of the FFT of the correlation.
-    "max" gives better peak detection."""
+def dispersionCalculation(corrs, samplingRate = 1, normalizeBy = None, fractionToTake = 1):
+    """
+    Sampling rate is 1 for simulations and 60 (60 frames per second) for videos.
+    normalizeBy: 'area' normalizes the dispersion by the sum of the absolute amplitudes of the FFT of the correlation.
+        'max' gives better peak detection.
+    fractionToTake: if 0.5, takes up to half of the correlation array. The rest has more noise.
+    """
     #corrs should have shape qrange and tsequence
     tMax = corrs.shape[1] #ie the total number of iterations
     modeMax = corrs.shape[0]
-    dispersion = np.zeros(corrs.T.shape)
+    toTake = int(tMax * fractionToTake) # number of points to take from the correlation array
+    dispersion = np.zeros((toTake, modeMax)) # shape (tMax, modeMax)
 
     for q in range(modeMax):
-        fftResult = np.fft.fft(corrs[q, :])
+        fftResult = np.fft.fft(corrs[q, :][:toTake])
         absoluteAmplitudes = np.abs(np.fft.fftshift(fftResult))**2
         if normalizeBy is None:
             normalizer = 1
-        elif normalizeBy == "area":
+        elif normalizeBy == 'area':
             normalizer = np.sum(absoluteAmplitudes)
-        elif normalizeBy == "max":
+        elif normalizeBy == 'max':
             normalizer = np.max(absoluteAmplitudes)
         dispersion[:,q] = absoluteAmplitudes/normalizer
-    frequencies = np.fft.fftfreq(tMax, d=1/samplingRate)
+    frequencies = np.fft.fftfreq(toTake, d=1/samplingRate) #send total time and dt here.
     frequenciesSorted = np.fft.fftshift(frequencies) # Sort the FFT result to go from most negative to most positive frequency
     return (dispersion, frequenciesSorted)
 
@@ -83,7 +88,6 @@ def combineData(correlations):
     nRealizations here maybe reduced if some runs were too short.
     Combine arrays of different lengths by calculating the mean and standard deviation for each index across all arrays.
     """
-    #TODO: Move to fishtools. Make test file to plot to check if it works well
     maxCols = max(arr.shape[1] for arr in correlations)
     means = []
     stds = []

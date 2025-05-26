@@ -154,7 +154,7 @@ def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitt
 def plotDispersion(ax, dispersion, frequenciesSorted, **kwargs):
 
     tMax = dispersion.shape[0] #ie the total number of iterations
-    sns.heatmap(dispersion, cmap="plasma", cbar=True, ax=ax) #inferno and plasma is also a good choice
+    sns.heatmap(dispersion, cmap = 'plasma', cbar=True, ax=ax) #inferno and plasma is also a good choice
 
     xticks = ax.get_xticks()
     stride = max(len(xticks) // 6, 1)  # show ~6 x-ticks max
@@ -176,29 +176,27 @@ def plotDispersion(ax, dispersion, frequenciesSorted, **kwargs):
             ax.set_title(val)
     return ax
 
-def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, **kwargs):
-
-    tMax = len(dispersionSlice) #ie the total number of iterations
-    ax.plot(dispersionSlice)
-
-    peakCenter = np.argmax(dispersionSlice)
-    peak = np.max(dispersionSlice)
-
+def getRelevantRange(slice, epsilon = 0.005):
+    tMax = len(slice) #ie the total number of iterations
+    peakCenter = np.argmax(slice)
+    peak = slice[peakCenter]
     for i in range(tMax):
-        if dispersionSlice[i] > 0.001*peak:
+        if slice[i] > epsilon*peak:
             break
     start = i
 
     for i in range(tMax):
-        if dispersionSlice[-i] > 0.001*peak:
+        if slice[-i] > epsilon*peak:
             break
     end = tMax - i
+    return start, end
 
-    indices =[start, (start + peakCenter) // 2, peakCenter, (peakCenter + end) // 2, end]
-    y_labels = [f"{label:.2e}" for label in frequenciesSorted[indices]]
-    ax.set_xticks(ticks = indices, labels = y_labels)
-    plt.xlim(start, end)
-
+def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, **kwargs):
+    ax.plot(frequenciesSorted, dispersionSlice)
+    start, end = getRelevantRange(dispersionSlice)
+    ax.set_xlim(frequenciesSorted[start], frequenciesSorted[end])
+    ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
+    ax.minorticks_on()
     for k, val in kwargs.items():
         if k == "xlabel":
             ax.set_xlabel(val)
