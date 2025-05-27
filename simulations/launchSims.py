@@ -30,10 +30,14 @@ def launchCompute(seed):
                 result = next(gen)
                 pickle.dump(result, f)
             except StopIteration as e: #The generator is exhausted
-                successBool, endIter, polarizations, millings, nShapes = e.value  # Capture the returned value
+                successBool, endIter, polarizations, millings, shapePercentages = e.value  # Capture the returned value
                 break  # Exit loop when generator is exhausted
+                # if the run was successful, endIter is iteration.
     print(f"Final success of run {seed}: {successBool}")
-    fig = makerOrderParameterPlot(polarizations[:endIter], millings[:endIter], nShapes[:endIter])
+    with open(f"{folder}run{seed}/{fileName}orders.pkl", "wb") as f:
+        allOrders = np.array([polarizations[:endIter], millings[:endIter], shapePercentages[:endIter]])
+        pickle.dump(allOrders, f)
+    fig = makerOrderParameterPlot(polarizations[:endIter], millings[:endIter], shapePercentages[:endIter])
     fig.savefig(f"{folder}run{seed}/{fileName}{seed}_order", dpi = 500, bbox_inches="tight")
     plt.close(fig)
     return (successBool, endIter)
@@ -45,13 +49,13 @@ else:
     numRealizations = 12
     nProcesses = min(numRealizations, 25)
 
-N, iterations = 20000, 50000
+N, iterations = 200, 500
 print(f"N: {N} & iters: {iterations}")
 
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
-    "ra": 6.08, #radius of attraction zone
+    "ra": 6.1, #radius of attraction zone
     "dt": 1.0,
     "v0": 0.15, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
@@ -63,7 +67,7 @@ params = {
     "alphaParameter": 0.3
 }
 
-newF = 'may19'
+newF = 'testSimRun'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

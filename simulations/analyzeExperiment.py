@@ -17,7 +17,7 @@ def getModeMax(radius, gsd):
     nMax = qMax * physicalRadius
     return int(nMax)
 
-def getShapeObject(eventX, gsd):
+def getShapeObject(eventX, gsd, isClockwise):
     print(eventX.path_to_save)
     folder = str(eventX.path_to_save) + "/"
     whereToSave = os.path.join(folder, "dataAnalysisBackground/")
@@ -33,13 +33,14 @@ def getShapeObject(eventX, gsd):
         shapes.append(Polygon(contour))
     shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60)
     shapeObject.GSD = gsd # gsd = 0.01m per pixel
+    shapeObject.isClockwise = isClockwise # True means clockwise, False means counter-clockwise
     return shapeObject, whereToSave
 
-def doAllAnalysis(eventX, gsd):
-    shapeObject, whereToSave = getShapeObject(eventX, gsd)
+def doAllAnalysis(shapeObject, whereToSave):
     if shapeObject is None:
         print("No shape object")
         return
+    whichZero = 6
     modeMin, modeMax = 2, getModeMax(shapeObject.meanRadius, shapeObject.GSD) + 5
     qArray = np.arange(modeMin, modeMax, dtype=float)
     fitModeMin, fitModeMax = 10, modeMax
@@ -68,11 +69,11 @@ def doAllAnalysis(eventX, gsd):
     np.save(f'{whereToSave}analysis.npy', analysisDict)
     print(f"Saved analysis data to {whereToSave}.")
 
-def doAllAnalysisSingle(eventX, gsd):
-    shapeObject, whereToSave = getShapeObject(eventX, gsd)
+def doAllAnalysisSingle(shapeObject, whereToSave):
     if shapeObject is None:
         print("No shape object")
         return
+    whichZero = 4
 
     whereToSaveSingle = os.path.join(whereToSave, "singleExp/")
     createFolder(whereToSaveSingle)
@@ -92,18 +93,23 @@ def doAllAnalysisSingle(eventX, gsd):
     np.save(f'{whereToSaveSingle}analysis.npy', analysisDict)
     print(f"Saved analysis data to {whereToSaveSingle}.")
 
-whichZero = 4
-doForAll = True
-if doForAll:
-    df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
-    for ind, row in df.iterrows():
-        print(f"Working on row {ind}: {row['Day']} {row['Month']} {row['Year']} and video {row['Number']} version {row['Version']}")
-        if not row['Contours'] == 1: 
-            print(f"No contours, we got {row['Contours']}")
+particular ={'Year': 2022, 'Month': "March", 'Day': 3, 'Number': 12, 'Version': 0}
+doForAll = True # Set to False to only do the particular one
+
+df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/topological.csv"), sep=';')
+# df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
+for ind, row in df.iterrows():
+    print(f"Working on row {ind}: {row['Day']} {row['Month']} {row['Year']} and video {row['Number']} version {row['Version']}")
+    if not row['Contours'] == 1: 
+        print(f"No contours, we got {row['Contours']}")
+        continue
+    if not doForAll:
+        if not (row['Year'] == particular['Year'] and row['Month'] == particular['Month'] and row['Day'] == particular['Day'] and row['Number'] == particular['Number'] and row['Version'] == particular['Version']):
             continue
-        eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
-        gsd = row['GSD'] # gsd = 0.01m per pixel
-        doAllAnalysisSingle(eventX, gsd)
-else:
-    eventX = VideoHandler(year = 2022, month = "March", day = 1, number = 13, version = 1, N = 10)
-    doAllAnalysis(eventX)
+    eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
+    # gsd = row['GSD'] # gsd = 0.01m per pixel
+    gsd = 0.01 # Default GSD, can be changed later if needed
+    rotationIndicator = row['CounterClockwise']
+    isClockwise = not(rotationIndicator == 1) # 1 means counter-clockwise, 0 means clockwise
+    shapeObject, whereToSave = getShapeObject(eventX, gsd, isClockwise)
+    doAllAnalysis(shapeObject, whereToSave)

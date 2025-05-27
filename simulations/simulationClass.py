@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree
 import alphashape
 from tqdm import tqdm
 
-from fishSimulateFunctions import pointer, normalizeAngle, polarizationOrderParameter, millingOrderParameter
+from fishSimulateFunctions import pointer, normalizeAngle, polarizationOrderParameter, millingOrderParameter, shapePercentageOrderParameter
 
 """
 Alpha shapes are often used to generalize bounding polygons containing sets of points. 
@@ -95,7 +95,7 @@ class fishSimulation:
         return np.squeeze(np.asarray(interactionMatrix.sum(axis=1))) #sum over nbrs
 
     #Hint: Column elements are the neighbours of the row element which is the fish in consideration
-    ###Pointers needs to account for boundary conditions
+    ###Pointers currently do not account for boundary conditions
     def computeNewDirection(self, tree):
         N = self.N
         dist = tree.sparse_distance_matrix(tree, max_distance = self.ra, output_type = 'coo_matrix')
@@ -162,24 +162,15 @@ class fishSimulation:
             self.orient = orient
             polarizations[i] = polarizationOrderParameter(pos, orient)
             millings[i] = millingOrderParameter(pos - L/2, orient)
+            shapePercentages[i] = shapePercentageOrderParameter(shape)
 
             #Health checks:
-            if shape.geom_type == 'MultiPolygon': #two polygons detected, normally type is 'Polygon'
-                print(f"S{self.seed}: Contour breaks into several polygons at iteration {i}")
-                areaTotal = 0
-                areaMax = 0
-                for polyIndex, polygon in enumerate(shape.geoms):
-                    if polygon.area > areaMax:
-                        areaMax = polygon.area
-                    areaTotal += polygon.area
-                shapePercentages[i] = areaMax/areaTotal
-                print(f"S{self.seed}: Shapes broken with biggest shape having {shapePercentages[i]:2f} percentage area")
-                if shapePercentages[i] < 0.9:
-                    print(f"S{self.seed}: Flock too broken at iteration {i}")
-                    success = False
-                    break
-            else: #single shape so all area is 100% in it.
-                shapePercentages[i] = 1.0
+            # if shapePercentages[i] < 1: #two polygons detected, normally type is 'Polygon'
+                # print(f"S{self.seed}: Shapes broken with biggest shape having {shapePercentages[i]:2f} percentage area")
+            if shapePercentages[i] < 0.9:
+                print(f"S{self.seed}: Flock too broken at iteration {i}")
+                success = False
+                break
             if polarizations[i] > 0.8:
                 print(f"S{self.seed}: Flock polarized at iteration {i}")
                 success = False
@@ -191,4 +182,5 @@ class fishSimulation:
 
             yield (pos, orient, shape)
         #When the generating loop is exhausted, we send health details of simulation
-        return (success, i, polarizations, millings, shapePercentages) 
+        return (success, i + 1, polarizations, millings, shapePercentages) 
+    #i + 1 since this is the value at which things are not computed. if run was successful i + 1 = iterations

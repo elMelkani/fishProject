@@ -194,7 +194,7 @@ def getRelevantRange(slice, epsilon = 0.005):
 def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, **kwargs):
     ax.plot(frequenciesSorted, dispersionSlice)
     start, end = getRelevantRange(dispersionSlice)
-    ax.set_xlim(frequenciesSorted[start], frequenciesSorted[end])
+    ax.set_xlim(frequenciesSorted[start], frequenciesSorted[end-1])
     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
     ax.minorticks_on()
     for k, val in kwargs.items():

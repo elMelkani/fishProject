@@ -9,12 +9,14 @@ import init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation
 from fishTools.fitting import getFit, processParameters, fitPowerLaw
 from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis
+from simulations.fishSimulateFunctions import shapePercentageOrderParameter
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
 plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
 plt.ioff() #turn off interactive mode
 figSize = (8.0, 4.5)
 figSize2 = (10.5, 6.0) #for plots with 3 columns
+figSizeThreePanel = (18,6) # for plots with 3 columns
 
 def cartesian2polar(contour, checkClockwise = False):
     # turns out correcting the order is not important. So we keep checkClockwise as False.
@@ -33,11 +35,11 @@ class shapeAnalysis:
 
         self.dt = dt
 
-        # Initialize everything to None
+        # Initialize everything to default values
         self.GSD = 1 # scaling factor in m/pixel
         self.characteristicString = None # string to be used in plots
         self.hQs = None # height deviations as a function of q and t
-        self.meanRadius = None # mean radius of flock
+        self.meanRadius = None # mean radius of flock in pixels
         self.correlations = None # correlations of the height deviations
         self.correlationDeviations = None # standard deviation of the correlations
         self.complexExpFitParams = None # fit parameters of the complex exponential sum fitting the correlations
@@ -47,6 +49,7 @@ class shapeAnalysis:
         self.fitParamsPowerLawCoefs = None # coefficients of the power law fits on the parameters of the fitting functions
         self.fitParamsPowers = None # corresponding powers of the power law fits
         self.meanShape = None # mean shape of the flock
+        self.isClockwise = True # True means clockwise, False means counter-clockwise
 
         if shapes is None and correlationData is None and analysisDictionary is not None: #build from dictionary
             self.hQs = analysisDictionary["hQs"]
@@ -91,7 +94,9 @@ class shapeAnalysis:
             "fittedTimes": self.fittedTimes,
             "fittingFunctions": self.fittingFunctions,
             "fitParamsPowerLawCoefs": self.fitParamsPowerLawCoefs,
-            "fitParamsPowers": self.fitParamsPowers
+            "fitParamsPowers": self.fitParamsPowers,
+            "isClockwise": self.isClockwise,
+            "GSD": self.GSD,
         }
         return analysis
 
@@ -119,17 +124,17 @@ class shapeAnalysis:
             b, a = signal.butter(1, 1., fs = 60., btype='low', analog=False)
             rFiltered = np.empty((iterations, 1000))
         angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing and hence points should be in counterclockwise direction.
-        #TODO: I think we need endpoint because shapely returns list of points with end point equalling start point
         rRaw = np.empty((iterations, 1000))
         for i in range(iterations):
             if self.shapes[i].geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
                 largest = max(self.shapes[i].geoms, key=lambda p: p.area)
-                print(f"Contour breaks into several polygons at iteration {i}. We take shape with largest area: {largest.area} while other areas are:")
-                for polyIndex, polygon in enumerate(self.shapes[i].geoms):
-                    if polygon == largest:
-                        continue
-                    else:
-                        print(f"Shape {polyIndex} has area {polygon.area}")
+                shapePercentage = shapePercentageOrderParameter(self.shapes[i]) # percentage of area in the largest polygon
+                print(f"Contour breaks into several polygons at iteration {i}. We take shape with {shapePercentage:.2f} fractional area.")
+                # for polyIndex, polygon in enumerate(self.shapes[i].geoms):
+                #     if polygon == largest:
+                #         continue
+                #     else:
+                #         print(f"Shape {polyIndex} has area {polygon.area}")
                 shape_x, shape_y = largest.exterior.coords.xy
             else: #single polygon
                 shape_x, shape_y = self.shapes[i].exterior.coords.xy
@@ -152,10 +157,9 @@ class shapeAnalysis:
         return meanRadius
     
     def computeCorrelations(self, modeMax):
-        #TODO: Incorporate clockwise vs counterclockwise
         correlations = []
         for i in range(modeMax):
-            if self.dt > 0.2: #its a simulation
+            if not self.isClockwise: #counterclockwise flock or a simulation
                 corr = timeCorrelation(self.hQs[:,i]) #see time correlation defintion to see why we conjugate hQs.
             else:
                 corr = timeCorrelation(np.conj(self.hQs[:,i])) #see time correlation defintion to see why we conjugate hQs.
@@ -223,7 +227,7 @@ class shapeAnalysis:
             coords[i] = self.GSD*xyz
 
         x, y = coords[:, 0], coords[:, 1]
-        fig, axs = plt.subplots(1, 3, figsize=figSize2, tight_layout=True)
+        fig, axs = plt.subplots(1, 3, figsize=figSizeThreePanel, tight_layout=True)
         axs[0].set_title('Mean shape')
         axs[0].scatter(x, y, s=1)
         axs[0].autoscale() #to accomodate all data points
@@ -243,6 +247,7 @@ class shapeAnalysis:
             axs[i].grid(True)
 
         axs[1].set_xscale('log')
+        axs[2].set_xlim(0, 100) #zoom in on the first 100 modes
 
         plt.savefig(rf'{path}shapes')
         plt.close(fig)
@@ -324,7 +329,7 @@ class shapeAnalysis:
     def figDispersion(self, path, qArray, particularQs = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
         dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
-        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = "area") #sampling rate is 1 for simulations and 60 for experiments
+        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = "area", fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
         plotOptions = {
             'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
             'xlabel': "Mode number $n$",
@@ -354,7 +359,7 @@ class shapeAnalysis:
         complexExpFit = processParameters(self.complexExpFitParams, "byOmega").copy()
         powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
 
-        fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = figSize2)
+        fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = figSizeThreePanel)
         fittingFormula = r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
         fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
         plotOptions = {"xlabel": "Mode number $n$"}
@@ -369,13 +374,17 @@ class shapeAnalysis:
                 axisInd = 2
             axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$')
 
-        axs[0].set_yscale("log") #TODO: Maybe use symlog to accomodate negative values
+        allValues = np.concatenate((complexExpFit[2:,0], complexExpFit[2:,1], complexExpFit[2:,2]), axis=0) #Concatenate all y axis values
+        minAbs = np.min(np.abs(allValues))
+        axs[0].set_yscale("symlog", linthresh = minAbs) 
+        axs[0].set_xscale("log") 
+        
         if self.dt < 0.2:
             multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
         else:
             multiplier = flockSpeed #no corrections for simulation.
 
-        axs[1].plot(qArray, qArray*multiplier, "--", label=f"$\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
+        axs[1].plot(qArray, qArray*multiplier, "--", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
         for i in range(3):
             axs[i].legend()
             if not self.GSD == 1:
@@ -400,7 +409,7 @@ class shapeAnalysis:
     def figParamsSingle(self, path, qArray, flockSpeed):
         fitParams = self.complexExpFitParams[2:]
 
-        fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize = (18,6))
+        fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize = figSizeThreePanel)
         fittingFormula = r"$R e^{{ (i\omega-\lambda) t }}$"
         fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
 
@@ -428,7 +437,7 @@ class shapeAnalysis:
             multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
         else:
             multiplier = flockSpeed #no corrections for simulation.
-        axes[1].plot(qArray, qArray*multiplier, "--", label=f"$\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
+        axes[1].plot(qArray, qArray*multiplier, "--", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
 
         for i in range(3):
             axes[i].legend()
