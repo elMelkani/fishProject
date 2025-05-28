@@ -22,20 +22,17 @@ def makeOrderPlot(path, fig, endIter):
     ax.axhline(millingThreshold, color=colors[1], linestyle='--')
     ax.axhline(shapeFractionThreshold, color=colors[2], linestyle='--')
     ax.axvline(endIter, color='black', linestyle=':')
+    ax.axvline(startClip, color='black', linestyle=':')
 
     fig.savefig(rf'{path}order.png',dpi = 500, bbox_inches="tight")
     return 1
 
-
-iterations = 50000
 ####CHANGE THESE:
-newF = 'may19'
+newF = 'may14'
 seeds = range(12) # 0 to 11
-# finalIter = 16000 # get from order plot
-###
+
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
-
 
 modeMin, modeMax = 2, 250
 qArray = np.arange(modeMin, modeMax, dtype=float)
@@ -43,31 +40,33 @@ whichZero = 6
 fitModeMin, fitModeMax = 8, 130
 fitPowers = [-4, -2, 0, 1, 2, 1, 2] #guesses for the powers for the power law of each fitting parameter
 
-polarizationThreshold = 0.5
+polarizationThreshold = 0.35
 millingThreshold = 0.35
 shapeFractionThreshold = 0.95
 
 loadParams = True
+if loadParams:
+    params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
+else:
+    iterations = 50000
+    N = 20000
+    params = {
+    "rr": 1.0, #radius of repulsion zone
+    "ro": 6.0, #radius of orientation zone
+    "ra": 6.05, #radius of attraction zone
+    "dt": 1.0,
+    "v0": 0.1, #should always be smaller than rr/dt
+    "sigma": 0.15, #strength of noise
+    "alpha": np.pi*250/180, #field of perception
+    "omega": np.pi*20/180, #max turning speed in radians per unit time
+    "L": 2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
+    "N": N,
+    "iterations": iterations,
+    "alphaParameter": 0.3
+    }
 for seed in seeds:
     path = f"{runFolder}run{seed}/{fileNamePrefix}"
-    if loadParams:
-        params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
-    else:
-        N = 20000
-        params = {
-        "rr": 1.0, #radius of repulsion zone
-        "ro": 6.0, #radius of orientation zone
-        "ra": 6.05, #radius of attraction zone
-        "dt": 1.0,
-        "v0": 0.1, #should always be smaller than rr/dt
-        "sigma": 0.15, #strength of noise
-        "alpha": np.pi*250/180, #field of perception
-        "omega": np.pi*20/180, #max turning speed in radians per unit time
-        "L": 2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
-        "N": N,
-        "iterations": iterations,
-        "alphaParameter": 0.3
-        }
+    
 
     loadFromDict = False
     if loadFromDict:
@@ -97,6 +96,8 @@ for seed in seeds:
             pickle.dump(allOrders, f)
 
         for i in range(len(polarizations)):
+            if i < startClip:
+                continue
             if polarizations[i] > polarizationThreshold or millings[i] < millingThreshold or shapePercentages[i] < shapeFractionThreshold:
                 finalIter = i
                 break
@@ -104,13 +105,6 @@ for seed in seeds:
         fig = makerOrderParameterPlot(polarizations, millings, shapePercentages)
         makeOrderPlot(path, fig, finalIter)
 
-        # fig.show()
-
-        # if len(shapes) < 1500:
-            # print(f"Not enough data in file {seed}")
-        # if len(shapes) == iterations:
-            # shapes = np.array(shapes[startClip:]) # do not clip the end because run was successful
-        # else:
         shapes = np.array(shapes[startClip:finalIter])
 
         shapeObject = shapeAnalysis(shapes = shapes, dt = 1) #the effective iterations will be deduced from the shape data

@@ -18,7 +18,7 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True):
     L = params["L"]
     v0 = params["v0"]
 
-    fig, ax = plt.subplots(figsize=(10, 10))
+    fig, ax = plt.subplots(constrained_layout=True, figsize=(10, 10))
     ax.set_xlim([0, L])
     ax.set_ylim([0, L])
     ax.set_title(f"N={N}, $\\Delta r_o=${params['ro'] - params['rr']:.1f}, $\\Delta r_a=${params['ra']-params['ro']:.2f}, $\\sigma=${params['sigma']:.2f}, $\\omega=${params['omega']*180/np.pi:.1f}, $\\alpha=${params['alpha']*180/np.pi:.1f}")
@@ -71,7 +71,6 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True):
 
         return animationTuple
 
-    fig.tight_layout()
     plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
     anim = FuncAnimation(fig, animate, np.arange(1, videoIters), interval = 0.5, blit = True)
     #plt.show()

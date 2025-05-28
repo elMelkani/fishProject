@@ -122,7 +122,7 @@ class fishSimulation:
         att = attractionTerm != 0
         ori = orientationTerm != 0
         assert (~((att|ori)&rep)).all(), "an attraction/orientation term along with a repulsion term"
-        final = repulsionTerm + + attractionTerm + orientationTerm + ~(rep|att|ori) * np.exp(1j*self.orient)
+        final = repulsionTerm + attractionTerm + orientationTerm + ~(rep|att|ori) * np.exp(1j*self.orient)
         #Cousin's paper says we should take half of att plus ori, but the half factor doesn't make a difference since its only the direction that matters
         return final
 
@@ -164,9 +164,10 @@ class fishSimulation:
             millings[i] = millingOrderParameter(pos - L/2, orient)
             shapePercentages[i] = shapePercentageOrderParameter(shape)
 
+            if shapePercentages[i] < 1: #two polygons detected, normally type is 'Polygon'
+                print(f"S{self.seed}: Shapes broken, biggest shape has {shapePercentages[i]:2f} fractional area")
+
             #Health checks:
-            # if shapePercentages[i] < 1: #two polygons detected, normally type is 'Polygon'
-                # print(f"S{self.seed}: Shapes broken with biggest shape having {shapePercentages[i]:2f} percentage area")
             if shapePercentages[i] < 0.9:
                 print(f"S{self.seed}: Flock too broken at iteration {i}")
                 success = False
@@ -183,4 +184,4 @@ class fishSimulation:
             yield (pos, orient, shape)
         #When the generating loop is exhausted, we send health details of simulation
         return (success, i + 1, polarizations, millings, shapePercentages) 
-    #i + 1 since this is the value at which things are not computed. if run was successful i + 1 = iterations
+        #i + 1 since this is the value at which things are not computed. if run was successful i + 1 = iterations

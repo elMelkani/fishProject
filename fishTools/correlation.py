@@ -85,8 +85,7 @@ def getCommonInterpolation(xs, ys, numPoints = 500, interpolationType = 'linear'
 def combineData(correlations):
     """
     Input: Correlations is a list of nRealizations number of np arrays of shape (nModes, iters) where iters is different for each realization.
-    nRealizations here maybe reduced if some runs were too short.
-    Combine arrays of different lengths by calculating the mean and standard deviation for each index across all arrays.
+    Combines arrays of different lengths by calculating the mean and standard deviation for each index across all arrays.
     """
     maxCols = max(arr.shape[1] for arr in correlations)
     means = []

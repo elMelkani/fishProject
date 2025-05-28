@@ -5,9 +5,8 @@ import numpy as np
 from shapely.geometry import Polygon
 import pandas as pd
 
-from analysisClass import shapeAnalysis
-
 import init_phycalc
+from simulations.analysisClass import shapeAnalysis
 from fishTools.fileManagement import SHARED_PATH, createFolder
 from fishTools.handler import VideoHandler
 
