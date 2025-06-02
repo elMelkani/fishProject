@@ -176,6 +176,21 @@ def plotDispersion(ax, dispersion, frequenciesSorted, **kwargs):
             ax.set_title(val)
     return ax
 
+def plotDispersionPhysical(ax, dispersion, frequenciesSorted, waveNumbers = None, **kwargs):
+    if waveNumbers is None:
+        modeMax = dispersion.shape[1]
+        waveNumbers = np.arange(modeMax)
+    extentArray = [waveNumbers[0], waveNumbers[-1], frequenciesSorted[0], frequenciesSorted[-1]]
+    im = ax.imshow(dispersion, aspect='auto', origin='lower', extent = extentArray, cmap='plasma') #viridis
+    for k, val in kwargs.items():
+        if k == "xlabel":
+            ax.set_xlabel(val)
+        if k == "ylabel":
+            ax.set_ylabel(val)
+        if k == "title":
+            ax.set_title(val)
+    return ax, im
+
 def getRelevantRange(slice, epsilon = 0.005):
     tMax = len(slice) #ie the total number of iterations
     peakCenter = np.argmax(slice)
@@ -191,8 +206,8 @@ def getRelevantRange(slice, epsilon = 0.005):
     end = tMax - i
     return start, end
 
-def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, **kwargs):
-    ax.plot(frequenciesSorted, dispersionSlice)
+def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, plotstyle = 'k-', **kwargs):
+    ax.plot(frequenciesSorted, dispersionSlice, plotstyle, label=label)
     start, end = getRelevantRange(dispersionSlice)
     ax.set_xlim(frequenciesSorted[start], frequenciesSorted[end-1])
     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)

@@ -9,8 +9,8 @@ from fishTools.fileManagement import createFolder, REPO_PATH, loadDictFromCSV
 from fishTools.correlation import combineData, dispersionCalculation
 from fishTools.fitting import fitPowerLaw
 
-newF = 'may19'
-badSeeds = [5,10]
+newF = 'may14'
+badSeeds = [7,9,11]
 seeds = range(12)
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
@@ -53,6 +53,7 @@ modeMax = mean.shape[0]
 qArray = np.arange(2, modeMax, dtype=float)
 meanRadius = np.mean(radii)
 
+#Power plot:
 fig, ax = plt.subplots(constrained_layout=True, figsize=(6, 6))
 fig.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau$ for run {newF}")
 

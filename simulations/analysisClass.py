@@ -206,9 +206,9 @@ class shapeAnalysis:
         fittingCoefs = np.zeros(7)
         optimalFitPowers = np.zeros(7)
         for i in range(7):
-            if i==4 or i==6: #want to ensure positive coef here
+            if i==4 or i==6: #lambdas: want to ensure positive coef here
                 fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], coefPositive=True)
-            if i==3 or i==5: #want to ensure fixed power = 1 here
+            if i==3 or i==5: #omegas: want to ensure fixed power = 1 here
                 fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower=True)
             else:
                 fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
