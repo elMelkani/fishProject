@@ -1,6 +1,7 @@
 from itertools import product
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy.interpolate import RegularGridInterpolator
 
 from fishTools.handler import VideoHandler
 
@@ -53,7 +54,7 @@ def isValidCombination(combination):
         return False
     return True
 
-def getDictofInfos(df, categoryDict, queries):
+def getDictofInfos(df, categoryDict, queries, whichFit = 'double'):
     infoDict = {
         'labelStrings': [],
         'gsds': []
@@ -66,8 +67,15 @@ def getDictofInfos(df, categoryDict, queries):
         print(f"Working on row {ind}: Day {row['Day']} {row['Month']} {row['Year']} video {row['Number']} version {row['Version']}")
         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
         folder = eventX.path_to_save / 'dataAnalysisBackground'
+        if whichFit == 'double':
+            toLoad = folder / 'analysis.npy'
+        elif whichFit == 'single':
+            toLoad = folder / 'singleExp' / 'analysis.npy'
+        else:
+            print("Option not recognized")
+            return 0
         try:
-            analysisDict = np.load(folder / 'analysis.npy', allow_pickle=True).item()
+            analysisDict = np.load(toLoad, allow_pickle=True).item()
         except FileNotFoundError:
             print("No contours found")
             continue
@@ -78,16 +86,37 @@ def getDictofInfos(df, categoryDict, queries):
             infoDict[query].append(analysisDict[query])
     return infoDict
 
-def addManyPlots(ax, labels, xs, ys,  linestyle ="-"):
+def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-"):
     usedLabels = set()
     colorCounter = 0
     for i, label in enumerate(labels):
         if label not in usedLabels:
             colorCounter += 1
-            ax.plot(xs[i], ys[i], color = colors[colorCounter], label = label, linestyle = linestyle)
             usedLabels.add(label)
+            plotLabel = label
         else:
-            ax.plot(xs[i], ys[i], color = colors[colorCounter], linestyle = linestyle)  # no label
+            plotLabel = None  # no label
+        if plotKind == 'plot':
+            ax.plot(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle) 
+        elif plotKind == 'scatter':
+            ax.scatter(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle)
+            
+def timeCorrelationInterpolator(correlations, tSequence, radiusInMeters):
+    modeMax = correlations.shape[0]
+    qNumbers = np.arange(2, modeMax) 
+    data = correlations[2:,:]  # Exclude the first two columns (q= 0, 1)
+    boolNormalize = True
+    if boolNormalize:
+        dataNormalized = data/ data[:,[0]] # divide by t = 0 value
+    qVals = qNumbers/radiusInMeters
+    # Create the interpolation function
+    interpFunc = RegularGridInterpolator(
+        (qVals, tSequence),  # grid points
+        dataNormalized, # data values
+        bounds_error = False,  # DO NOT raise error for out-of-bounds queries
+        fill_value = np.nan            # or np.nan
+    )
+    return interpFunc
 
 years = [2022, 2023, 2024, None]
 months = ['February', 'March', 'November', 'December', None]

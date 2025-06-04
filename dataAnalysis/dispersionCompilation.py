@@ -6,10 +6,15 @@ import colorsys
 from scipy.interpolate import interp1d, RegularGridInterpolator
 
 from fishTools.fileManagement import SHARED_PATH
-from fishTools.fitting import findNthZero2
+from fishTools.fitting import findNthZero, findNthZero2, fitPowerLaw
 from fishTools.correlation import dispersionCalculation
 from fishTools.plotting import plotDispersionSlice, plotDispersion, plotDispersionPhysical
-from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, addManyPlots, combinations
+from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, addManyPlots, timeCorrelationInterpolator, combinations
+
+def zeroListMaker(correlations, whichZero):
+    zeros = [findNthZero2(correlations[ind], whichZero) for ind in np.arange(nQValues)] 
+    time = np.array(zeros)/60 #to get time in seconds
+    return time**(-1)
 
 figSize = (10.0, 6.0)
 # Interpolates in both q and time.
@@ -36,32 +41,18 @@ figSize = (10.0, 6.0)
 #         colours.append(pastel_rgb)
 #     return colours3
 
-def timeCorrelationInterpolator(correlations, tSequence, radiusInMeters):
-    modeMax = correlations.shape[0]
-    qNumbers = np.arange(2, modeMax) 
-    data = correlations[2:,:]  # Exclude the first two columns (q= 0, 1)
-    dataNormalized = data/ data[:,[0]] # divide by t = 0 value
-    qVals = qNumbers/radiusInMeters
-    # Create the interpolation function
-    interpFunc = RegularGridInterpolator(
-        (qVals, tSequence),  # grid points
-        dataNormalized, # data values
-        bounds_error = True,  # raise error for out-of-bounds queries
-        fill_value = np.nan            # or np.nan
-    )
-    return interpFunc
-
 colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']
 
 categoryDict = {
     'Year': 2022,
     'Month': 'March',
-    'Day': 3  # None means all days
+    'Day': None  # None means all days
 }
 
-boolCorrelation = True
-boolSlice = True
-boolDispersion = True
+boolCorrelation = False
+boolSlice = False
+boolDispersion = False
+boolZeroes = True
 
 categories = [categoryDict]
 for categoryDict in combinations:
@@ -91,30 +82,40 @@ for categoryDict in combinations:
         interpolators.append(interpolator)
         qStart = max(qStart, 2/r)
         qEnd = min(qEnd, (modeMax - 1)/r)
-    
+
     print(f"Min q is {qStart} and max q is {qEnd}")
     nQValues = 150
     qValues = np.linspace(qStart, qEnd, nQValues)  # q values to sample at
-    tValues = np.linspace(0, min(durationList), int(min(durationList))*60) # 20 samples per second
-
-    # Create meshgrid (note the order: meshgrid returns X and Y as matrices)
-    X, Y = np.meshgrid(qValues, tValues, indexing='ij')  # shape (nQValues, nTValues)
-    # Stack the coordinates to shape (nx*ny, 2) for the interpolator
-    points = np.stack([X.ravel(), Y.ravel()], axis=-1)
 
     sampledPoints = []
+    tValueLists = []
+
     for ind, string in enumerate(strings):
-        # Sample the interpolator at these points
-        Z = interpolators[ind](points)
-        # Reshape the output back to a 2D array
-        Z = Z.reshape(X.shape)  # shape (nx, ny)
-        # Now Z[i,j] gives the interpolated value at (qValues[i], tValues[j])
-        sampledPoints.append(np.array(Z))
-    
-    stacked = np.stack(sampledPoints, axis=0)
-    means = np.mean(stacked, axis=0)
-    realDevs = np.std(stacked.real, axis=0)
-    imagDevs = np.std(stacked.imag, axis=0)
+        maxT = durationList[ind]
+        tValues = np.linspace(0, maxT, int(maxT) * 60)  # 60 samples/sec
+        tValueLists.append(tValues)
+        
+        X, Y = np.meshgrid(qValues, tValues, indexing='ij')
+        points = np.stack([X.ravel(), Y.ravel()], axis=-1)
+        Z = interpolators[ind](points).reshape(X.shape)
+        sampledPoints.append(Z)
+
+    medianT = np.median(durationList)
+    tValues = np.linspace(0, medianT, int(medianT) * 60) # 3. Create a common time base up to the median
+
+    X_common, Y_common = np.meshgrid(qValues, tValues, indexing='ij')
+    points_common = np.stack([X_common.ravel(), Y_common.ravel()], axis=-1)
+
+    truncatedSamples = []
+    for interpolator in interpolators:
+        Z = interpolator(points_common).reshape(X_common.shape)
+        truncatedSamples.append(Z)
+
+    # 6. Stack and take the mean
+    stacked = np.stack(truncatedSamples, axis=0)  # shape (nInterpolators, nq, nt)
+    means = np.nanmean(stacked, axis=0)              # shape (nq, nt)
+    realDevs = np.nanstd(stacked.real, axis=0)
+    imagDevs = np.nanstd(stacked.imag, axis=0)
     devs = realDevs +1j*imagDevs
 
     labelsForPanelOne = []
@@ -134,10 +135,12 @@ for categoryDict in combinations:
             ax.set_title(f"Time correlation at $q = {qValues[qInd]:.2f}$ $m^{{-1}}$")
             mean = means[qInd]
             dev = devs[qInd]
-            u = findNthZero2(tValues, mean, 6) #plot until 6th zero
+            u = findNthZero(tValues, mean, 6) #plot until 6th zero
             
             x_list = [tValues[:u]]*len(strings) #same x values for all
-            y_list = [sample[qInd, :].real[:u] for sample in sampledPoints]
+            x_list = [tValues[:u] for tValues in tValueLists]
+            y_list = [sample[qInd, :].real[:min(u, sample.shape[1])] for sample in sampledPoints]
+            # y_list = [sample[qInd, :].real[:u] for sample in sampledPoints]
             addManyPlots(ax, labelsForPanelOne, x_list, y_list, linestyle ="--")
             ax.plot(tValues[:u], mean[:u].real, label='Mean±1 Std Dev', color='k', linestyle ="-")
             ax.fill_between(tValues[:u], (mean - dev)[:u].real, (mean + dev)[:u].real, alpha=0.3, color='k')
@@ -161,7 +164,7 @@ for categoryDict in combinations:
                 x_list.append(frequenciesSorted)
                 y_list.append(dispersionSlice)
             addManyPlots(ax, labelsForPanelOne, x_list, y_list, linestyle ="--")
-            dispersion, frequenciesSorted = dispersionCalculation(means, samplingRate = 60, normalizeBy = 'max', fractionToTake = 0.5) #shape is (tMax, qMax)
+            dispersion, frequenciesSorted = dispersionCalculation(means, samplingRate = 60, normalizeBy = 'max', fractionToTake = 0.3) #shape is (tMax, qMax)
             plotDispersionSlice(ax, dispersion[:,qInd], frequenciesSorted, label = 'Mean', **plotOptions)
             ax.legend()
             ax.set_yscale('log')
@@ -169,7 +172,7 @@ for categoryDict in combinations:
         plt.close()
 
     if boolDispersion:
-        dispersion, frequenciesSorted = dispersionCalculation(means, samplingRate = 60, normalizeBy = 'area', fractionToTake = 0.5) #shape is (tMax, qMax)
+        dispersion, frequenciesSorted = dispersionCalculation(means, samplingRate = 60, normalizeBy = 'area', fractionToTake = 0.3) #shape is (tMax, qMax)
         dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
         plotOptions = {
                 'title': f"Dispersion {dispersionFormula} for mean autocorrelation of {getCategoryString(categoryDict)}",
@@ -181,4 +184,29 @@ for categoryDict in combinations:
         ax.axvline(x = 4*np.pi, color='k', linestyle=':')
         fig.colorbar(im, ax=ax)
         plt.savefig(f"{SHARED_PATH}Abhijeet/dataAnalysisResults/dispersion/{getCategoryString(categoryDict)}.png", dpi = 600, bbox_inches="tight")
+        plt.close()
+    
+    if boolZeroes:
+        zeroToLook = [1,2,3,4]
+        fig, axes = plt.subplots(2, 2, constrained_layout=True, figsize=(13, 13))
+        for axInd, ax in enumerate(axes.flat):
+            z = zeroToLook[axInd]
+            ax.set_title(f"Zero number {z}")
+            x_list = [qValues]*len(strings) #same x values for all
+            y_list = [zeroListMaker(sample, z) for sample in sampledPoints]
+            addManyPlots(ax, strings, x_list, y_list, plotKind = "scatter")
+            Y = np.array(y_list)
+            mean = np.nanmean(Y, axis=0)
+            std = np.nanstd(Y, axis=0)
+            ax.plot(qValues, mean, label='Mean±1 Std Dev', color='k', linestyle ="-")
+            ax.fill_between(qValues, mean - std, mean + std, alpha=0.3, color='k')
+            mask = ~ np.isnan(mean)
+            coef, power = fitPowerLaw(qValues[mask], mean[mask])
+            ax.loglog(qValues, coef * qValues**(power), label = rf"{coef:.2e}$q^{{{power:.2f}}}$", linestyle=':', color='k')
+            ax.legend()
+            ax.set_xscale('log')
+            ax.set_yscale('log')
+            ax.set_ylabel(r"Inverse time [s$^{-1}$]")
+            ax.set_xlabel(r"Wave vector $q = \frac{n}{\langle r_0 \rangle}$ [m$^{-1}$]")
+        plt.savefig(f"{SHARED_PATH}Abhijeet/dataAnalysisResults/zeros/{getCategoryString(categoryDict)}.png", dpi = 600, bbox_inches="tight")
         plt.close()

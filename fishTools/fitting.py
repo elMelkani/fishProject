@@ -67,11 +67,13 @@ def findNthZero(x, y, whichZero:int):
             count+=1
 
 #@njit # never used
-def findNthZero2(x, y, whichZero:int):
+def findNthZero2(y, whichZero:int):
     count = 0
-    totalTime = x.shape[0]
+    totalTime = y.shape[0]
     for i in range(totalTime):
-        if count == whichZero or i==totalTime - 1:
+        if i == totalTime - 1:
+            return np.NaN
+        if count == whichZero:
             return i
         if y.real[i]*y.real[i+1]<0: #change in sign
             count+=1

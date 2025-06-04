@@ -157,7 +157,7 @@ class fishSimulation:
             self.pos = pos
             self.orient = orient
 
-            yield (pos, orient, shape)
+            yield (pos, orient, 1)
         #When the generating loop is exhausted, we send health details of simulation
-        return (success, i + 1, polarizations, millings, shapePercentages) 
+        return (success, i + 1) 
         #i + 1 since this is the value at which things are not computed. if run was successful i + 1 = iterations
