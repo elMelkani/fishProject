@@ -124,17 +124,12 @@ class shapeAnalysis:
             b, a = signal.butter(1, 1., fs = 60., btype='low', analog=False)
             rFiltered = np.empty((iterations, 1000))
         angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing and hence points should be in counterclockwise direction.
-        rRaw = np.empty((iterations, 1000))
+        rRaw = np.empty((iterations, interpolationPoints))
         for i in range(iterations):
             if self.shapes[i].geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
                 largest = max(self.shapes[i].geoms, key=lambda p: p.area)
                 shapePercentage = shapePercentageOrderParameter(self.shapes[i]) # percentage of area in the largest polygon
                 print(f"Contour breaks into several polygons at iteration {i}. We take shape with {shapePercentage:.2f} fractional area.")
-                # for polyIndex, polygon in enumerate(self.shapes[i].geoms):
-                #     if polygon == largest:
-                #         continue
-                #     else:
-                #         print(f"Shape {polyIndex} has area {polygon.area}")
                 shape_x, shape_y = largest.exterior.coords.xy
             else: #single polygon
                 shape_x, shape_y = self.shapes[i].exterior.coords.xy
