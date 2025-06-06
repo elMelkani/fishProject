@@ -36,12 +36,12 @@ def getShape(pos):
 
 np.random.seed(123)
 
-N, iterations = 3500, 5000
+N, iterations = 4500, 20
 
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 5.0, #radius of orientation zone
-    "ra": 6.0, #radius of attraction zone
+    "ro": 6.0, #radius of orientation zone
+    "ra": 7.0, #radius of attraction zone
     "dt": 1.0,
     "v0": 0.15, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
@@ -96,6 +96,21 @@ for i in range(N2):
     circ = plt.Circle((pos[i,0],pos[i,1]), params['ro'], color='blue', linestyle = 'dotted', fill=False)
     circOri.append(ax.add_artist(circ))
 
+simulator = fishSimulation(params)
+gen = simulator.simulateContinuous() #create a generator
+
+"""
+poss = []
+orients = []
+while True:
+    try:
+        pos, orient, shape = next(gen)
+        poss.append(pos)
+        orients.append(orient)
+    except StopIteration as e: #The generator is exhausted
+        break  # Exit loop when generator is exhausted
+                # if the run was successful, endIter is iteration.
+"""
 
 #Hint: Column elements are the neighbours of the row element which is the fish in consideration
 ###Pointers needs to account for boundary conditions
@@ -106,7 +121,8 @@ def animate(i):
         pos, orient, shape = next(gen)
     except StopIteration as e: #The generator is exhausted
         successBool = e.value  # Capture the returned value
-
+    # pos = poss[i]
+    # orient = orients[i]
     if fishObject == "quiver":
         qv.set_offsets(pos)
         qv.set_UVC(np.cos(orient), np.sin(orient), normalizeAngle(orient))
@@ -135,8 +151,7 @@ def animate(i):
 
     return animationTuple
 
-simulator = fishSimulation(params)
-gen = simulator.simulateContinuous() #create a generator
+
 
 anim = FuncAnimation(fig, animate, np.arange(1, 300000), interval = 1, blit = True)
 plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
