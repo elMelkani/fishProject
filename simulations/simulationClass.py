@@ -86,7 +86,7 @@ class fishSimulation:
         r, c = zMat.row[canSee], zMat.col[canSee] #eliminate those which cannot be seen
 
         if kind == 'r':
-            d = -(pointers/zMat.data)[canSee] #negative sign to account for repulsion
+            d = -(pointers/zMat.data)[canSee] #negative sign to account for repulsion TODO: remove cansee
         elif kind == 'a':
             d = +(pointers/zMat.data)[canSee]
         elif kind == 'o':

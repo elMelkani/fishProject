@@ -5,7 +5,7 @@ import numpy as np
 # import alphashape
 from tqdm import tqdm
 
-from fishSimulateFunctions import normalizeAngle
+from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary
 from cellListLogic import findNeighbours
 
 """
@@ -16,7 +16,7 @@ https://pypi.org/project/alphashape/
 https://en.wikipedia.org/wiki/Alpha_shape
 """
 
-class fishSimulation:
+class fishSimulationRect:
     def __init__(self, params, iPos = None, iOrient = None):
 
         self.N = params["N"]
@@ -39,7 +39,7 @@ class fishSimulation:
         if iPos is None:
             iPos = (np.random.rand(self.N, 2)).astype(np.float32)
             iPos[:,0] = iPos[:,0]*self.Lx # length in x direction
-            iPos[:,1] = iPos[:,1]*self.Ly/2 # length in y direction
+            iPos[:,1] = iPos[:,1]*self.Ly/3 # length in y direction
             self.pos = iPos
         else:
             self.pos = iPos
@@ -76,6 +76,8 @@ class fishSimulation:
         v0 = self.v0
 
         success = True
+        polarizations = np.zeros(self.iterations)
+        shapePercentages = np.zeros(self.iterations)
         for i in tqdm(range(self.iterations), ascii=True):
             pos = self.pos
             orient = self.orient
@@ -95,7 +97,11 @@ class fishSimulation:
             self.pos = pos
             self.orient = orient
 
-            yield (pos, orient, 1)
+            polarizations[i] = polarizationOrderParameter(pos, orient)
+            contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 12, cutoff = 10)
+            shapePercentages[i] = shapePercentage
+
+            yield (pos, orient, contourPoints)
         #When the generating loop is exhausted, we send health details of simulation
-        return (success, i + 1) 
+        return (success, i + 1, polarizations, shapePercentages, polarizations) 
         #i + 1 since this is the value at which things are not computed. if run was successful i + 1 = iterations

@@ -229,7 +229,6 @@ class shapeAnalysis:
         axs[0].set_aspect('equal', adjustable='datalim')
         axs[0].set_xlabel('Position (m.)')
         axs[0].set_ylabel('Position (m.)')
-        meanShapeQs = fft.rfft(self.meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
         qAbs = np.abs(meanShapeQs)
         qAbs = qAbs/np.sum(qAbs)
 

@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 import numpy as np
 import matplotlib.pyplot as plt
+import alphashape
 
 def normalizeAngle(angs):
     angs = angs % (2*np.pi) #angles in [0, 2np.pi)
@@ -63,3 +64,72 @@ def makerOrderParameterPlot(polarizations, millings, shapePercentages):
     ax.tick_params(which='major', length=6)
     ax.tick_params(which='minor', length=3, color='gray')
     return fig
+
+def getUpperBoundary(pos, Lx, margin = 12, cutoff = 10):
+    extras = pos[:,0] < margin
+    posLeft = pos[extras] + np.array([Lx,0]).astype(np.float32)
+    posFinal = np.concatenate((pos, posLeft))
+
+    shape = alphashape.alphashape(posFinal, alpha=0.3)
+    if shape.geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
+        areaTotal = 0
+        indexMax = 0
+        for polyIndex, polygon in enumerate(shape.geoms):
+            if polygon.area > shape.geoms[indexMax].area:
+                indexMax = polyIndex
+            areaTotal += polygon.area
+        shapePercentage = shape.geoms[indexMax].area/areaTotal
+        # largest = max(shape.geoms, key=lambda p: p.area)
+        shape_x, shape_y = shape.geoms[indexMax].exterior.coords.xy
+    else:
+        shape_x, shape_y = shape.exterior.coords.xy
+        shapePercentage = 1.0
+
+    nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
+    mask = nicePoints[:,1] > cutoff
+    masked = nicePoints[mask]
+    tot = len(masked)
+
+    rightPoint = [2*Lx, 0]
+    firstIndex = -1
+    for i in range(tot):
+        point = masked[i]
+        if point[0] > Lx and point[0] < rightPoint[0]: # find index of rightmost point
+            rightPoint = point
+            firstIndex = i
+    pair = rightPoint - np.array([Lx,0]).astype(np.float32)
+
+    if masked[firstIndex - 1][0] < Lx:
+        direction = -1 #direction to take to find pair
+    else:
+        direction = +1
+
+    counter = 1
+    minDist = 100
+    lastIndex = -1
+    while True:
+        index = (firstIndex + counter*direction)%tot
+        pointer = masked[index] - pair
+        dist = pointer[0]**2 + pointer[1]**2
+        if dist < minDist:
+            minDist = dist
+        if dist < 10**(-4):
+            lastIndex = index
+            break
+        counter +=1
+        if counter > tot:
+            print(f'Couldnt find min dist is {minDist:.2e}')
+            break
+
+    if direction == -1:
+        if lastIndex > firstIndex:
+            newPoints = np.concatenate((masked[lastIndex:], masked[:firstIndex]))
+        else:
+            newPoints = masked[lastIndex:firstIndex]
+    else:
+        if lastIndex > firstIndex:
+            newPoints = masked[firstIndex:lastIndex]
+        else: # it went through zero
+            newPoints = np.concatenate((masked[firstIndex:], masked[:lastIndex]))
+
+    return newPoints, shapePercentage

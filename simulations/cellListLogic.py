@@ -10,11 +10,10 @@ def minimum_image(dvec, Lx, Ly):
     return dvec
 
 @njit
-def build_cell_list(positions, Lx, Ly, r_cut):
+def build_cell_list(positions, Lx, Ly, cellSize):
     N = positions.shape[0]
-    cell_size = r_cut
-    n_cells_x = int(Lx // cell_size)
-    n_cells_y = int(Ly // cell_size)
+    n_cells_x = int(Lx // cellSize)
+    n_cells_y = int(Ly // cellSize)
 
     # Avoid zero cells
     n_cells_x = max(n_cells_x, 1)
@@ -26,7 +25,7 @@ def build_cell_list(positions, Lx, Ly, r_cut):
         ix[i] = int(positions[i, 0] / Lx * n_cells_x) % n_cells_x
         iy[i] = int(positions[i, 1] / Ly * n_cells_y) % n_cells_y
 
-    max_particles_per_cell = 200
+    max_particles_per_cell = 400
     cell_list = np.full((n_cells_x, n_cells_y, max_particles_per_cell), -1, dtype=np.int32)
     cell_counts = np.zeros((n_cells_x, n_cells_y), dtype=np.int32)
 
@@ -46,8 +45,8 @@ def findNeighbours(positions, orients, Lx, Ly, rr, ro, ra, alpha):
 @njit
 def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha):
     N = positions.shape[0]
-    rCut = 1.01*ra
-    cell_list, cell_counts, n_cells_x, n_cells_y = build_cell_list(positions, Lx, Ly, rCut)
+    cellSize = ra
+    cell_list, cell_counts, n_cells_x, n_cells_y = build_cell_list(positions, Lx, Ly, cellSize)
 
     neighbours = List()
     pointers = List()
