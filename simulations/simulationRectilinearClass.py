@@ -4,8 +4,9 @@ import numpy as np
 
 # import alphashape
 from tqdm import tqdm
+import alphashape
 
-from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary
+from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary, shapePercentageOrderParameter
 from cellListLogic import findNeighbours
 
 """
@@ -32,6 +33,8 @@ class fishSimulationRect:
         self.omega = params["omega"]
         self.iterations = params["iterations"]
         self.alphaParameter = params["alphaParameter"]
+        self.boundaryDynamics = params.get("boundaryDynamics", False)  # Default to False if not provided
+
         if "seed" in params:
             self.seed = params["seed"]
             np.random.seed(self.seed)
@@ -82,8 +85,8 @@ class fishSimulationRect:
             pos = self.pos
             orient = self.orient
 
-            _, _, newDirections = findNeighbours(pos, orient, self.Lx, self.Ly, rr = self.rr, ro = self.ro, ra = self.ra, alpha = self.alpha)
-            newAngles = np.arctan2(newDirections[:,1], newDirections[:,0])
+            _, _, newAngles = findNeighbours(pos, orient, self.Lx, self.Ly, rr = self.rr, ro = self.ro, ra = self.ra, alpha = self.alpha, boundaryDynamics = self.boundaryDynamics)
+            # newAngles = np.arctan2(newDirections[:,1], newDirections[:,0])
             angleDisp = newAngles - orient + np.random.vonmises(0, 1/(self.sigma**2), size = self.N)
             orient += self.turner(normalizeAngle(angleDisp)) #take max turning speed into consideration
             cos, sin= np.cos(orient), np.sin(orient)
@@ -98,7 +101,12 @@ class fishSimulationRect:
             self.orient = orient
 
             polarizations[i] = polarizationOrderParameter(pos, orient)
-            contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 12, cutoff = 10)
+            if self.boundaryDynamics:
+                contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7)
+            else:
+                contourPoints = alphashape.alphashape(pos, alpha = self.alphaParameter) #of type shapely.Polygon
+                shapePercentage, _ = shapePercentageOrderParameter(contourPoints)
+
             shapePercentages[i] = shapePercentage
 
             yield (pos, orient, contourPoints)

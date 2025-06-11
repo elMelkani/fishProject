@@ -30,7 +30,7 @@ def getShapeObject(eventX, gsd, isClockwise):
     shapes = []
     for contour in contourPoints:
         shapes.append(Polygon(contour))
-    shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60)
+    shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60, plotRawPath = whereToSave)
     shapeObject.GSD = gsd # gsd = 0.01m per pixel
     shapeObject.isClockwise = isClockwise # True means clockwise, False means counter-clockwise
     return shapeObject, whereToSave
@@ -92,19 +92,19 @@ def doAllAnalysisSingle(shapeObject, whereToSave):
     np.save(f'{whereToSaveSingle}analysis.npy', analysisDict)
     print(f"Saved analysis data to {whereToSaveSingle}.")
 
-particular ={'Year': 2022, 'Month': "March", 'Day': 3, 'Number': 12, 'Version': 0}
+particular ={'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 12, 'Version': 0}
 doForAll = True # Set to False to only do the particular one
 
 df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/topological.csv"), sep=';')
-# df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
+df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
 for ind, row in df.iterrows():
+    if not doForAll:
+        if not (row['Year'] == particular['Year'] and row['Month'] == particular['Month'] and row['Day'] == particular['Day'] and row['Number'] == particular['Number'] and row['Version'] == particular['Version']):
+            continue
     print(f"Working on row {ind}: {row['Day']} {row['Month']} {row['Year']} and video {row['Number']} version {row['Version']}")
     if not row['Contours'] == 1: 
         print(f"No contours, we got {row['Contours']}")
         continue
-    if not doForAll:
-        if not (row['Year'] == particular['Year'] and row['Month'] == particular['Month'] and row['Day'] == particular['Day'] and row['Number'] == particular['Number'] and row['Version'] == particular['Version']):
-            continue
     eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
     # gsd = row['GSD'] # gsd = 0.01m per pixel
     gsd = 0.01 # Default GSD, can be changed later if needed

@@ -3,6 +3,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
+import plotly.graph_objects as go
 # from tqdm import tqdm
 
 import init_phycalc
@@ -31,8 +32,7 @@ def cartesian2polar(contour, checkClockwise = False):
 
 class shapeAnalysis:
     # There are three mutually exclusive ways to create the object. Shapes, correlations, or dictionary of analysis. The other two should be None.
-    def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
-
+    def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1, plotRawPath = None):
         self.dt = dt
 
         # Initialize everything to default values
@@ -69,7 +69,7 @@ class shapeAnalysis:
             self.shapes = shapes
             self.iterations = len(shapes)
             self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint = False) #array of time points will have same size as iterations
-            self.computeShapeDeviations() # will compute mean radius and hQs
+            self.computeShapeDeviations(plotRawPath = plotRawPath) # will compute mean radius and hQs
             print(f"Shape analysis object created with {self.iterations} time points.")
         if shapes is None and correlationData is not None and analysisDictionary is None: #build from shapes
             correlations, correlationDeviations = correlationData
@@ -113,10 +113,10 @@ class shapeAnalysis:
         return 1
    
     # Shape analysis functions
-    def computeShapeDeviations(self, signalProcess = False, startTime = 0, endTime = None):
+    def computeShapeDeviations(self, signalProcess = False, plotRawPath = None):
         if self.shapes is None:
             raise ValueError("Shapes not yet defined")
-        shapes = self.shapes[startTime:endTime] #TODO: not implemented yet. I will have to change tSequence if I do this.
+        shapes = self.shapes 
         iterations = len(shapes)
 
         interpolationPoints = 1000
@@ -139,7 +139,6 @@ class shapeAnalysis:
             rRaw[i] =  np.interp(angleArray, thetas, rs, period=2*np.pi) #interpolate r(theta) to a array of angles of #interpolationPoints values
             if signalProcess:
                 rFiltered[i] = signal.filtfilt(b, a, rRaw[i], axis=0)
-            #spectres_TF_r[i] = fft.rfft(dynamic_r[i], norm='forward').T #r as a function of q now
         meanShape = np.mean(rRaw, axis=0) #this mean is over time. rRaw has shape (iterations, 1000)
         meanRadius = np.mean(meanShape) #this mean is over angles
         print(f"Mean radius is {meanRadius:.2f}")
@@ -149,8 +148,63 @@ class shapeAnalysis:
         self.meanRadius = meanRadius
         self.hQs = hQs
         self.meanShape = meanShape
+
+        if plotRawPath is not None: #plot the raw shapes
+            self.plotRawShapes(plotRawPath, rRaw, angleArray)
         return meanRadius
     
+    def plotRawShapes(self, path, rRaw, angleArray):
+        print('Plotting 3d shapes')
+        T = rRaw.shape[0] 
+        interpolationPoints = rRaw.shape[1]
+        stride = 30 # plot every 30th point to reduce the number of points plotted
+
+        x_all = rRaw * np.cos(angleArray)  # shape (T, N)
+        y_all = rRaw * np.sin(angleArray)  # shape (T, N)
+        z_all = np.repeat(np.arange(T)[:, None], interpolationPoints, axis=1)  # shape (T, N)
+
+        layout = go.Layout(
+            autosize=False,
+            width=1000,
+            height=1000,
+            xaxis=go.layout.XAxis(linecolor="black", linewidth=1, mirror=True),
+            yaxis=go.layout.YAxis(linecolor="black", linewidth=1, mirror=True),
+            margin=go.layout.Margin(l=50, r=50, b=100, t=100, pad=4),
+        )
+
+        fig = go.Figure()
+        fig.add_trace(go.Surface(
+            z=z_all[::stride]/60, x=x_all[::stride], y=y_all[::stride],
+            colorscale='Plasma', colorbar=dict(title='Time [s]'), opacity=0.9
+        ))
+        fig.update_layout(
+            title='Shapes as function of time',
+            scene=dict(xaxis_title=r'x', yaxis_title=r'y', zaxis_title='time [s]')
+        )
+        fig.write_html(rf'{path}shape.html')
+
+        x_all = np.array([angleArray]*T)  # shape (T, N)
+        y_all = rRaw # shape (T, N)
+
+        layout = go.Layout(
+            autosize=False,
+            width=1000,
+            height=1000,
+            xaxis=go.layout.XAxis(linecolor="black", linewidth=1, mirror=True),
+            yaxis=go.layout.YAxis(linecolor="black", linewidth=1, mirror=True),
+            margin=go.layout.Margin(l=50, r=50, b=100, t=100, pad=4),
+        )
+        fig = go.Figure()
+        fig.add_trace(go.Surface(
+            z=z_all[::stride]/60, x=x_all[::stride], y=y_all[::stride],
+            colorscale='Plasma', colorbar=dict(title='Time [s]'), opacity=0.9
+        ))
+        fig.update_layout(
+            title='Shapes as function of time',
+            scene=dict(xaxis_title=r'$\theta$', yaxis_title=r'$r(\theta, t)$', zaxis_title='time [s]')
+        )
+        fig.write_html(rf'{path}allRs.html')
+
     def computeCorrelations(self, modeMax):
         correlations = []
         for i in range(modeMax):
@@ -230,7 +284,8 @@ class shapeAnalysis:
         axs[0].set_xlabel('Position (m.)')
         axs[0].set_ylabel('Position (m.)')
         qAbs = np.abs(meanShapeQs)
-        qAbs = qAbs/np.sum(qAbs)
+        normalizer = np.sum(qAbs)
+        qAbs = qAbs/normalizer
 
         for i in range(1, 3):
             axs[i].set_title('Mean shape Fourier coefficients')
@@ -240,8 +295,10 @@ class shapeAnalysis:
             axs[i].set_yscale('log')
             axs[i].grid(True)
 
+        axs[1].axhline(0.25/normalizer, color='k', linestyle='--') # the amplitude of a pure mode of amplitude equalling one pixel 
+        axs[1].axhline(0.25/(normalizer*interpolationPoints), color='k', linestyle='--') # the amplitude of a delta function of amplitude equalling one pixel
         axs[1].set_xscale('log')
-        axs[2].set_xlim(0, 100) #zoom in on the first 100 modes
+        axs[2].set_xlim(0, 20) #zoom in on the first 20 modes
 
         plt.savefig(rf'{path}shapes')
         plt.close(fig)

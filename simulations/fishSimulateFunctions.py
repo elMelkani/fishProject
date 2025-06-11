@@ -3,6 +3,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import alphashape
+from numba import njit
 
 def normalizeAngle(angs):
     angs = angs % (2*np.pi) #angles in [0, 2np.pi)
@@ -23,17 +24,32 @@ def millingOrderParameter(centeredPos, orient): #centeredPos is the position of 
     return np.abs(np.mean(crossProducts))
 
 def shapePercentageOrderParameter(shape):
-    if shape.geom_type == 'MultiPolygon': #two polygons detected, normally type is 'Polygon'
+    # if shape.geom_type == 'MultiPolygon': #two polygons detected, normally type is 'Polygon'
+    #     areaTotal = 0
+    #     areaMax = 0
+    #     for polyIndex, polygon in enumerate(shape.geoms):
+    #         if polygon.area > areaMax:
+    #             areaMax = polygon.area
+    #         areaTotal += polygon.area
+    #     shapePercentage = areaMax/areaTotal
+    # else: #single shape so all area is 100% in it.
+    #     shapePercentage = 1.0
+    # return shapePercentage
+    if shape.geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
         areaTotal = 0
+        indexMax = 0
         areaMax = 0
         for polyIndex, polygon in enumerate(shape.geoms):
-            if polygon.area > areaMax:
-                areaMax = polygon.area
-            areaTotal += polygon.area
+            currentArea = polygon.area
+            if currentArea > areaMax:
+                indexMax = polyIndex
+                areaMax = currentArea
+            areaTotal += currentArea
         shapePercentage = areaMax/areaTotal
-    else: #single shape so all area is 100% in it.
-        shapePercentage = 1.0
-    return shapePercentage
+        return shapePercentage, indexMax
+        # largest = max(shape.geoms, key=lambda p: p.area)
+    else:
+        return 1.0, None
 
 def getOrderParameters(poss, orients, shapes):
     iterations = len(poss)
@@ -65,32 +81,13 @@ def makerOrderParameterPlot(polarizations, millings, shapePercentages):
     ax.tick_params(which='minor', length=3, color='gray')
     return fig
 
-def getUpperBoundary(pos, Lx, margin = 12, cutoff = 10):
-    extras = pos[:,0] < margin
-    posLeft = pos[extras] + np.array([Lx,0]).astype(np.float32)
-    posFinal = np.concatenate((pos, posLeft))
-
-    shape = alphashape.alphashape(posFinal, alpha=0.3)
-    if shape.geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
-        areaTotal = 0
-        indexMax = 0
-        for polyIndex, polygon in enumerate(shape.geoms):
-            if polygon.area > shape.geoms[indexMax].area:
-                indexMax = polyIndex
-            areaTotal += polygon.area
-        shapePercentage = shape.geoms[indexMax].area/areaTotal
-        # largest = max(shape.geoms, key=lambda p: p.area)
-        shape_x, shape_y = shape.geoms[indexMax].exterior.coords.xy
-    else:
-        shape_x, shape_y = shape.exterior.coords.xy
-        shapePercentage = 1.0
-
-    nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
+@njit
+def numbaGetContour(nicePoints, Lx, cutoff = 10):
     mask = nicePoints[:,1] > cutoff
     masked = nicePoints[mask]
     tot = len(masked)
 
-    rightPoint = [2*Lx, 0]
+    rightPoint = np.array([2 * Lx, 0], dtype=np.float32)
     firstIndex = -1
     for i in range(tot):
         point = masked[i]
@@ -105,31 +102,49 @@ def getUpperBoundary(pos, Lx, margin = 12, cutoff = 10):
         direction = +1
 
     counter = 1
-    minDist = 100
+    minDist = 100.0
     lastIndex = -1
     while True:
-        index = (firstIndex + counter*direction)%tot
+        index = (firstIndex + counter * direction) % tot
         pointer = masked[index] - pair
         dist = pointer[0]**2 + pointer[1]**2
         if dist < minDist:
             minDist = dist
-        if dist < 10**(-4):
+        if dist < 1e-4:
             lastIndex = index
             break
         counter +=1
         if counter > tot:
-            print(f'Couldnt find min dist is {minDist:.2e}')
+            # print(f'Couldnt find min dist is {minDist:.2e}')
+            print('Couldnt find min dist is ')
             break
 
     if direction == -1:
         if lastIndex > firstIndex:
-            newPoints = np.concatenate((masked[lastIndex:], masked[:firstIndex]))
+            newPoints = np.concatenate((masked[lastIndex:tot], masked[0:firstIndex]))
         else:
             newPoints = masked[lastIndex:firstIndex]
     else:
         if lastIndex > firstIndex:
             newPoints = masked[firstIndex:lastIndex]
         else: # it went through zero
-            newPoints = np.concatenate((masked[firstIndex:], masked[:lastIndex]))
+            newPoints = np.concatenate((masked[firstIndex:tot], masked[0:lastIndex]))
+    return newPoints
 
+def getUpperBoundary(pos, Lx, margin = 7):
+    extras = pos[:,0] < margin
+    posLeft = pos[extras] + np.array([Lx,0]).astype(np.float32)
+    posFinal = np.concatenate((pos, posLeft))
+    totalShape = alphashape.alphashape(posFinal, alpha=0.3)
+
+    shapePercentage, indexMax = shapePercentageOrderParameter(totalShape)
+    if indexMax is None: #single polygon detected
+        shape = totalShape
+    else: #multiple polygons detected, normally type is 'Polygon'
+        shape = totalShape.geoms[indexMax]
+    shape_x, shape_y = shape.exterior.coords.xy
+    cutoff = list(shape.centroid.coords[0])[1] # get y coordinate of centroid
+    
+    nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
+    newPoints = numbaGetContour(nicePoints.astype(np.float32), Lx, cutoff)
     return newPoints, shapePercentage

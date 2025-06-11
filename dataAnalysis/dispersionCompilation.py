@@ -7,7 +7,7 @@ from scipy.interpolate import interp1d, RegularGridInterpolator
 
 from fishTools.fileManagement import SHARED_PATH
 from fishTools.fitting import findNthZero, findNthZero2, fitPowerLaw
-from fishTools.correlation import dispersionCalculation
+from fishTools.correlation import dispersionCalculation, getCommonInterpolation
 from fishTools.plotting import plotDispersionSlice, plotDispersion, plotDispersionPhysical
 from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, addManyPlots, timeCorrelationInterpolator, combinations
 
@@ -46,19 +46,20 @@ colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f',
 categoryDict = {
     'Year': 2022,
     'Month': 'March',
-    'Day': None  # None means all days
+    'Day': 1  # None means all days
 }
 
 boolCorrelation = False
 boolSlice = False
 boolDispersion = False
-boolZeroes = True
+boolZeroes = False
+boolSingleFit = True
 
 categories = [categoryDict]
 for categoryDict in combinations:
     print(f"At category {getCategoryString(categoryDict)}")
     df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
-    infoDict = getDictofInfos(df, categoryDict, ['correlations', 'meanRadius', 'meanShape', 'tSequence'])
+    infoDict = getDictofInfos(df, categoryDict, ['correlations', 'meanRadius', 'meanShape', 'tSequence', 'complexExpFit'], whichFit = 'single')
     strings = np.array(infoDict['labelStrings'])
     if len(strings) == 0:
         print(f"No data found for category {getCategoryString(categoryDict)}")
@@ -67,6 +68,7 @@ for categoryDict in combinations:
     radiiInMeters = gsds * np.array(infoDict['meanRadius'])
     totalCorrelations = [corrs for corrs in infoDict['correlations']]
     tSequences = infoDict['tSequence']
+    complexExpFits = infoDict['complexExpFit']
 
     interpolators = []
     durationList = []
@@ -210,3 +212,51 @@ for categoryDict in combinations:
             ax.set_xlabel(r"Wave vector $q = \frac{n}{\langle r_0 \rangle}$ [m$^{-1}$]")
         plt.savefig(f"{SHARED_PATH}Abhijeet/dataAnalysisResults/zeros/{getCategoryString(categoryDict)}.png", dpi = 600, bbox_inches="tight")
         plt.close()
+    
+    if boolSingleFit: 
+        x_list = []
+        y_lists = [[],[],[]]
+
+        parameterNames = [r"$R$", r"$\omega$", r"$\lambda$"]
+        fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize = (18,6))
+        fittingFormula = r"$R e^{{ (i\omega-\lambda) t }}$"
+        fig.suptitle(f"Fit parameters for {fittingFormula} of category {getCategoryString(categoryDict)}")
+
+        allFitParams = (params[2:] for params in complexExpFits) # remove first two sets of params for each video
+        for ind, string in enumerate(strings):
+            fitParams = complexExpFits[ind][2:]
+            qArray = np.arange(2, fitParams.shape[0]+2)
+            xs = qArray/radiiInMeters[ind]
+            x_list.append(xs)
+            for axInd in range(3):
+                # axes[axInd].scatter(xs, fitParams[:,axInd], label = string)
+                y_lists[axInd].append(fitParams[:,axInd])
+        maxPoints = max(len(arr) for arr in x_list)
+
+        for axInd in range(3):
+            addManyPlots(axes[axInd], strings, x_list, y_lists[axInd], plotKind = "scatter")
+
+        for ind, ax in enumerate(axes):
+            if True:
+                ax.set_yscale('log')
+            ax.axvline(x = 4*np.pi, color='k', linestyle='--')
+            ax.set_xscale('log')
+            ax.set_xlabel("Wave vector $q$ [m$^{-1}$]")
+            ax.set_ylabel(f"Fit parameter {parameterNames[ind]}")
+            xCommon, Y = getCommonInterpolation(x_list, y_lists[ind], numPoints = 2*maxPoints)
+            meanY = np.nanmean(Y, axis=0)
+            stdY = np.nanstd(Y, axis=0)
+            ax.plot(xCommon, meanY, label='Mean±1 Std Dev', color='k', linestyle ="-")
+            ax.fill_between(xCommon, meanY - stdY, meanY + stdY, alpha=0.3, color='k')
+
+            coef1, power1 = fitPowerLaw(xCommon[10:maxPoints//2], meanY[10:maxPoints//2])
+            coef2, power2 = fitPowerLaw(xCommon[2*maxPoints//3:], meanY[2*maxPoints//3:])
+            # coef2, power2 = fitPowerLaw(xCommon[2*numPoints // 3:-1], mean_y[2*numPoints // 3:-1])
+
+            ax.plot(xCommon, coef1 * xCommon**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
+            if ind == 0 or ind ==2:
+                ax.plot(xCommon, coef2 * xCommon**(power2), label = rf"{coef2:.2e}$q^{{{power2:.2f}}}$", linestyle='--', color='g')
+            ax.legend()
+        axes[2].set_ylim(10**(-3), 10)
+
+        plt.savefig(f"{SHARED_PATH}Abhijeet/dataAnalysisResults/singleExpFit/{getCategoryString(categoryDict)}.png", dpi = 600, bbox_inches="tight")

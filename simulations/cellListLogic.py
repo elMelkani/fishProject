@@ -39,21 +39,21 @@ def build_cell_list(positions, Lx, Ly, cellSize):
             cell_counts[i, j] += 1
     return cell_list, cell_counts, n_cells_x, n_cells_y
 
-def findNeighbours(positions, orients, Lx, Ly, rr, ro, ra, alpha):
-    return _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha)
+def findNeighbours(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryDynamics = False):
+    return _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryDynamics)
 
 @njit
-def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha):
+def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryDynamics):
     N = positions.shape[0]
     cellSize = ra
     cell_list, cell_counts, n_cells_x, n_cells_y = build_cell_list(positions, Lx, Ly, cellSize)
 
-    neighbours = List()
-    pointers = List()
+    # neighbours = List()
+    # pointers = List()
     newDirections = np.zeros((N, 2), dtype=np.float32)
-    for _ in range(N):
-        neighbours.append(List.empty_list(types.int64))
-        pointers.append(List.empty_list(float32[::1]))  # 1D float array for dvec
+    # for _ in range(N):
+    #     neighbours.append(List.empty_list(types.int64))
+    #     pointers.append(List.empty_list(float32[::1]))  # 1D float array for dvec
 
     for i in range(n_cells_x):
         for j in range(n_cells_y):
@@ -67,21 +67,16 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha):
                 repulsedFlag = False
                 gotSomething = False
 
-                dvec = np.array([0, -pos[1]], dtype=np.float32) # points towards the projection on x axis
-                dist2 = dvec[0]**2 + dvec[1]**2
-                yDis = pos[1]
-                if yDis < 2*rr:
-                    rep = rep + 2*np.array([1, 1], dtype=np.float32) #point along x axis
-                    repulsedFlag = True
-                elif yDis < 10:
-                    ori = ori + np.array([10-yDis, 0], dtype=np.float32) + np.array([0, -0.5*yDis], dtype=np.float32) #point along x axis #point along x axis
-                    gotSomething = True
-
-                # dvec = np.array([0, Ly - pos[1]], dtype=np.float32) # points towards the projection on x axis
-                # dist2 = dvec[0]**2 + dvec[1]**2
-                # if dist2 < rr**2:
-                #     rep = rep - dvec/np.sqrt(dist2) # get repelled from y = Ly
-                #     repulsedFlag = True
+                if boundaryDynamics: # if interacting with x axis
+                    dvec = np.array([0, -pos[1]], dtype=np.float32) # points towards the projection on x axis
+                    dist2 = dvec[0]**2 + dvec[1]**2
+                    yDis = pos[1]
+                    if yDis < 2*rr:
+                        rep = rep + 2*np.array([1, 1], dtype=np.float32) #point along x axis
+                        repulsedFlag = True
+                    elif yDis < 10:
+                        ori = ori + np.array([10-yDis, 0], dtype=np.float32) + np.array([0, -0.5*yDis], dtype=np.float32) #point along x axis #point along x axis
+                        gotSomething = True
 
                 # now go over nbrs
                 for di in [-1, 0, 1]:
@@ -97,19 +92,15 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha):
                             dvec = minimum_image(dvec, Lx, Ly) #accounts for PBC
                             dist2 = dvec[0]**2 + dvec[1]**2
                             if dist2 < rr**2: #if have repelling nbr we dont check for others
-                                # if np.abs(angleBetween(dvec[0], dvec[1], orients[idx])) < alpha/2: #we can see nbr
-                                # if canSee(dvec, orients[idx], alpha):
-                                if True:
-                                    neighbours[idx].append(jdx)
-                                    pointers[idx].append(dvec)
-                                    rep = rep - dvec/np.sqrt(dist2)
-                                    repulsedFlag = True
+                                # neighbours[idx].append(jdx)
+                                # pointers[idx].append(dvec)
+                                rep = rep - dvec/np.sqrt(dist2)
+                                repulsedFlag = True
                             elif not repulsedFlag: #not repelled
                                 if dist2 < ra**2: #nbr detected within cutoff
-                                    # if np.abs(angleBetween(dvec[0], dvec[1], orients[idx])) < alpha/2: #we can see nbr
                                     if canSee(dvec, orients[idx], alpha):
-                                        neighbours[idx].append(jdx)
-                                        pointers[idx].append(dvec)
+                                        # neighbours[idx].append(jdx)
+                                        # pointers[idx].append(dvec)
                                         gotSomething = True
                                         if dist2 < ro**2:
                                             cos = np.cos(orients[jdx])
@@ -119,17 +110,15 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha):
                                             att = att + dvec/np.sqrt(dist2)
                 if repulsedFlag:
                     newDirections[idx] = rep
-                    # print(f'Index {idx} repelled')
                 elif gotSomething:
                     newDirections[idx] = att + ori
-                    #Cousin's paper says we should take half of att plus ori, but the half factor doesn't make a difference since its only the direction that matters
-                    # print(f'Index {idx} in att/ori')
                 else:
                     cos = np.cos(orients[idx])
                     sin = np.sin(orients[idx])
                     newDirections[idx] = np.array([cos, sin], dtype=np.float32)
-                    # print(f'Index {idx} in inertia')
-    return neighbours, pointers, newDirections
+    newAngles = np.arctan2(newDirections[:,1], newDirections[:,0])
+    return 1, 1, newAngles
+    # return neighbours, pointers, newDirections
 
 @njit
 def canSee(pointer, orientation, alpha):
