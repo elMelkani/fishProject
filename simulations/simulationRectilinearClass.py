@@ -42,7 +42,7 @@ class fishSimulationRect:
         if iPos is None:
             iPos = (np.random.rand(self.N, 2)).astype(np.float32)
             iPos[:,0] = iPos[:,0]*self.Lx # length in x direction
-            iPos[:,1] = iPos[:,1]*self.Ly/3 # length in y direction
+            iPos[:,1] = iPos[:,1]*self.Ly/2 # length in y direction
             self.pos = iPos
         else:
             self.pos = iPos

@@ -3,6 +3,7 @@
 *.pyc
 *.csv
 *checkpoint.ipynb
+*.mp4
 
 # folders:
 sde/BVP/*

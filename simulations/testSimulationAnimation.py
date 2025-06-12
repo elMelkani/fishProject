@@ -37,39 +37,28 @@ def randomPositions():
 
 np.random.seed(123)
 
-# N, iterations = 2500, 20000 #use N 4500
+packing = 1 
 
-# params = {
-#     "rr": 1.0, #radius of repulsion zone
-#     "ro": 6.0, #radius of orientation zone
-#     "ra": 7.0, #radius of attraction zone
-#     "dt": 1.0,
-#     "v0": 0.25, #should always be smaller than rr/dt
-#     "sigma": 0.15, #strength of noise
-#     "alpha": np.pi*250/180, #field of perception
-#     "omega": np.pi*20/180, #max turning speed in radians per unit time
-#     "Lx": 100*2, #
-#     "Ly": 40*2,
-#     "N": N,
-#     "iterations": iterations,
-#     "alphaParameter": 0.3,
-#     "seed": 21
-# }
+# N, iterations = 2000, 20000 #use N 4500
+# Lx = 50*2
+# Ly = 8*N*packing/Lx
 
-N, iterations = 2000, 20000 #use N 4500
-boundaryDynamics = False 
+N, iterations = 5000, 20000 #use N 4500
+Lx = 120*2
+Ly = 8*N*packing/Lx
+boundaryDynamics = True 
 
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
     "ra": 6.1, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.15, # 25 should always be smaller than rr/dt
+    "v0": 0.25, # 25 should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
     "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
-    "Lx": 50*2, #
-    "Ly": 40*2,
+    "Lx": Lx, #
+    "Ly": Ly,
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3,
@@ -77,8 +66,6 @@ params = {
     "seed": 21
 }
 fishObject = 'quiver'
-
-Lx, Ly = params['Lx'], params['Ly']
 print(f'{Lx}, {Ly}')
 
 pos = (np.random.rand(N, 2)).astype(np.float32)
@@ -157,6 +144,6 @@ def animate(i):
 
     return animationTuple
 
-anim = FuncAnimation(fig, animate, np.arange(1, 300000), interval = 60, blit = True)
+anim = FuncAnimation(fig, animate, np.arange(1, 300000), interval = 1, blit = True)
 
 plt.show()

@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 from multiprocessing import Pool
 import pickle
 from sys import platform #(linux ou mac="darwin")
+from fishTools.fileManagement import createFolder, REPO_PATH
 
 import init_phycalc
 import csv
@@ -147,12 +148,12 @@ if __name__ == "__main__":
         plt.plot(omegas, means, 'o-', label=rf"$\langle |h(q,\omega)|^2 \rangle$, L={lengthFactor}")
         plt.fill_between(omegas, means - stds, means + stds, alpha=0.1, label=rf"±1 Std Dev, L={lengthFactor}")
     
-    data = np.loadtxt("../analytics/data_0.01.csv", delimiter=",")
+    data = np.loadtxt(f"{REPO_PATH}/analytics/data_0.01.csv", delimiter=",")
     x_math, y_math = data[:, 0], data[:, 1]
 
     plt.plot(x_math, 60*y_math, label='Mathematica prediction', linestyle='--')
     plt.legend()
-    plt.savefig(rf'{folder}dispersion_{fileName}.png', dpi=350)
+    # plt.savefig(rf'{folder}dispersion_{fileName}.png', dpi=350)
     plt.show()
     
     """

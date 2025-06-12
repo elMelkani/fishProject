@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+from struct import pack
 from sys import platform
 # import argparse
 # import getpass
@@ -49,26 +50,31 @@ else:
     numRealizations = 4
     nProcesses = min(numRealizations, 25)
 
-N, iterations = 4500, 2000 #use N 4500
+packing = 1 #packing fraction
+N, iterations = 5000, 3000 #use N 4500
+Lx = 120*2
+Ly = 8*N*packing/Lx
+boundaryDynamics = True 
 
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
-    "ra": 7.0, #radius of attraction zone
+    "ra": 6.1, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.25, #should always be smaller than rr/dt
+    "v0": 0.25, # 25 should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
     "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
-    "Lx": 100*2, #
-    "Ly": 40*2,
+    "Lx": Lx, #
+    "Ly": Ly,
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3,
+    "boundaryDynamics": boundaryDynamics,
     "seed": 21
 }
 
-newF = 'testRect'
+newF = 'testRect2'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""
