@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from struct import pack
 from sys import platform
 # import argparse
 # import getpass
@@ -9,11 +8,10 @@ import pickle
 from multiprocessing import Pool
 import numpy as np
 import matplotlib.pyplot as plt
-import alphashape
 
 import init_phycalc
 from simulationRectilinearClass import fishSimulationRect
-from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, makerOrderParameterPlot
+from fishSimulateFunctions import normalizeAngle, makerOrderParameterPlot
 from fishTools.fileManagement import createFolder, writeRowsToCSV, REPO_PATH
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
@@ -51,7 +49,7 @@ else:
     nProcesses = min(numRealizations, 25)
 
 packing = 1 #packing fraction
-N, iterations = 5000, 3000 #use N 4500
+N, iterations = 2000, 20000
 Lx = 120*2
 Ly = 8*N*packing/Lx
 boundaryDynamics = True 
@@ -59,9 +57,9 @@ boundaryDynamics = True
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
-    "ra": 6.1, # 7 radius of attraction zone
+    "ra": 6.5, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.25, # 25 should always be smaller than rr/dt
+    "v0": 0.15, # 25 should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
     "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
@@ -74,7 +72,7 @@ params = {
     "seed": 21
 }
 
-newF = 'testRect2'
+newF = 'testRectLong'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

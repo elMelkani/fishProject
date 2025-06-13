@@ -6,15 +6,16 @@ import getpass
 import csv
 
 # Determine whether the code is run from local (Mac) or remote machine (Linux)
-if platform=='darwin':
+if platform == 'darwin':
     home_path = "/Volumes/Home Bartololab3/"
     SHARED_PATH = "/Volumes/Shared Bartololab3/"
+    remoteBool = False
 else:
     home_path = f"/partages/Bartololab3/Homes/{getpass.getuser()}/"
     SHARED_PATH = "/partages/Bartololab3/Shared/"
+    remoteBool = True
 
-# Absolute path to repository
-REPO_PATH = os.path.join(home_path, "fishProject")
+REPO_PATH = os.path.join(home_path, "fishProject") # Absolute path to repository
 
 def createFolder(path:str) -> None:
     try:

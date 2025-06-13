@@ -3,6 +3,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import alphashape
+from shapely.geometry.polygon import orient
 from numba import njit
 
 def normalizeAngle(angs):
@@ -117,7 +118,7 @@ def numbaGetContour(nicePoints, Lx, cutoff = 10):
         if counter > tot:
             # print(f'Couldnt find min dist is {minDist:.2e}')
             print('Couldnt find min dist is ')
-            break
+            return masked
 
     if direction == -1:
         if lastIndex > firstIndex:
@@ -131,7 +132,7 @@ def numbaGetContour(nicePoints, Lx, cutoff = 10):
             newPoints = np.concatenate((masked[firstIndex:tot], masked[0:lastIndex]))
     return newPoints
 
-def getUpperBoundary(pos, Lx, margin = 7):
+def getUpperBoundary(pos, Lx, margin = 8):
     extras = pos[:,0] < margin
     posLeft = pos[extras] + np.array([Lx,0]).astype(np.float32)
     posFinal = np.concatenate((pos, posLeft))
@@ -148,3 +149,59 @@ def getUpperBoundary(pos, Lx, margin = 7):
     nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
     newPoints = numbaGetContour(nicePoints.astype(np.float32), Lx, cutoff)
     return newPoints, shapePercentage
+
+def getUpperBoundary2(pos, Lx, margin = 7):
+    extras = pos[:,0] < margin
+    posLeft = pos[extras] + np.array([Lx,0]).astype(np.float32)
+    posFinal = np.concatenate((pos, posLeft))
+    totalShape = alphashape.alphashape(posFinal, alpha=0.3)
+
+    shapePercentage, indexMax = shapePercentageOrderParameter(totalShape)
+    if indexMax is None: #single polygon detected
+        shape = totalShape
+    else: #multiple polygons detected, normally type is 'Polygon'
+        shape = totalShape.geoms[indexMax]
+    shapeCounterClockwise = orient(shape, sign = +1.0)  # Ensures counter-clockwise orientation
+    shape_x, shape_y = shapeCounterClockwise.exterior.coords.xy
+    cutoff = list(shapeCounterClockwise.centroid.coords[0])[1] # get y coordinate of centroid
+    
+    nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
+    newPoints = numbaGetContour2(nicePoints.astype(np.float32), Lx, cutoff)
+    return newPoints, shapePercentage
+
+@njit
+def numbaGetContour2(nicePoints, Lx, cutoff = 10):
+    mask = nicePoints[:,1] > cutoff
+    masked = nicePoints[mask]
+    tot = len(masked)
+
+    rightPoint = np.array([2 * Lx, 0], dtype=np.float32)
+    firstIndex = -1
+    for i in range(tot):
+        point = masked[i]
+        pointNext = masked[(i + 1) % tot]
+        if point[0] > Lx and pointNext[0] < Lx: # find index of point just outside boundary
+            rightPoint = point
+            firstIndex = i
+            break
+    pair = rightPoint - np.array([Lx,0]).astype(np.float32)
+
+    counter = 1
+    while True:
+        index = (firstIndex + counter) % tot
+        pointer = masked[index] - pair
+        dist = pointer[0]**2 + pointer[1]**2
+        if dist < 1e-4:
+            lastIndex = index
+            break
+        counter +=1
+        if counter > tot:
+            # print(f'Couldnt find min dist is {minDist:.2e}')
+            print('Couldnt find min dist')
+            return masked
+
+    if lastIndex > firstIndex:
+        newPoints = masked[firstIndex:lastIndex + 1] # to ensure lastIndex is included
+    else: # it went through zero
+        newPoints = np.concatenate((masked[firstIndex:tot], masked[0:lastIndex + 1]))
+    return newPoints

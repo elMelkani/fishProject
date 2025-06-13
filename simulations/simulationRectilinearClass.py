@@ -6,7 +6,7 @@ import numpy as np
 from tqdm import tqdm
 import alphashape
 
-from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary, shapePercentageOrderParameter
+from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary2, shapePercentageOrderParameter
 from cellListLogic import findNeighbours
 
 """
@@ -86,7 +86,6 @@ class fishSimulationRect:
             orient = self.orient
 
             _, _, newAngles = findNeighbours(pos, orient, self.Lx, self.Ly, rr = self.rr, ro = self.ro, ra = self.ra, alpha = self.alpha, boundaryDynamics = self.boundaryDynamics)
-            # newAngles = np.arctan2(newDirections[:,1], newDirections[:,0])
             angleDisp = newAngles - orient + np.random.vonmises(0, 1/(self.sigma**2), size = self.N)
             orient += self.turner(normalizeAngle(angleDisp)) #take max turning speed into consideration
             cos, sin= np.cos(orient), np.sin(orient)
@@ -102,7 +101,7 @@ class fishSimulationRect:
 
             polarizations[i] = polarizationOrderParameter(pos, orient)
             if self.boundaryDynamics:
-                contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7)
+                contourPoints, shapePercentage = getUpperBoundary2(pos, self.Lx, margin = 7)
             else:
                 contourPoints = alphashape.alphashape(pos, alpha = self.alphaParameter) #of type shapely.Polygon
                 shapePercentage, _ = shapePercentageOrderParameter(contourPoints)

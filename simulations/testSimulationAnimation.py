@@ -10,6 +10,7 @@ Created on Tue Oct 22 09:29:46 2024 by amelkani
 
 import seaborn as sns
 import numpy as np
+import matplotlib.colors as mcolors
 
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
@@ -43,7 +44,7 @@ packing = 1
 # Lx = 50*2
 # Ly = 8*N*packing/Lx
 
-N, iterations = 5000, 20000 #use N 4500
+N, iterations = 2000, 20000 #use N 4500
 Lx = 120*2
 Ly = 8*N*packing/Lx
 boundaryDynamics = True 
@@ -51,9 +52,9 @@ boundaryDynamics = True
 params = {
     "rr": 1.0, #radius of repulsion zone
     "ro": 6.0, #radius of orientation zone
-    "ra": 6.1, # 7 radius of attraction zone
+    "ra": 6.5, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.25, # 25 should always be smaller than rr/dt
+    "v0": 0.15, # 25 should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
     "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
@@ -96,9 +97,9 @@ N2 = 1
 circAtt = []
 circOri = []
 for i in range(N2):
-    circ = plt.Circle((pos[i,0],pos[i,1]), params['ra'], color='green', linestyle = 'dotted', fill=False)
+    circ = plt.Circle((pos[i,0],pos[i,1]), params['ra'], facecolor=mcolors.to_rgba('green', alpha=0.2), edgecolor=mcolors.to_rgba('green', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
     circAtt.append(ax.add_patch(circ))
-    circ = plt.Circle((pos[i,0],pos[i,1]), params['ro'], color='blue', linestyle = 'dotted', fill=False)
+    circ = plt.Circle((pos[i,0],pos[i,1]), params['ro'], facecolor=mcolors.to_rgba('blue', alpha=0.2), edgecolor=mcolors.to_rgba('blue', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
     circOri.append(ax.add_artist(circ))
 
 if boundaryDynamics:
@@ -133,8 +134,9 @@ def animate(i):
     animationTuple += tuple(circOri + circAtt)
 
     if params['boundaryDynamics']:
-        contourPoints, shapePercentage = getUpperBoundary(pos, Lx)
-        plotShape.set_data(contourPoints[:,0], contourPoints[:,1])
+        # contourPoints, shapePercentage = getUpperBoundary(pos, Lx)
+        # plotShape.set_data(contourPoints[:,0], contourPoints[:,1])
+        plotShape.set_data(shape[:,0], shape[:,1])
         animationTuple += (plotShape,)
 
     pol = polarizationOrderParameter(pos, orient)

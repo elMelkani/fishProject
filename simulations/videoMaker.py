@@ -5,11 +5,11 @@ from matplotlib.animation import FuncAnimation
 import os
 import pickle
 import seaborn as sns
+import matplotlib.colors as mcolors
 
 import init_phycalc
 from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
 from fishTools.fileManagement import loadDictFromCSV, REPO_PATH
-
 matplotlib.use('Agg')  # non-interactive backend
 
 cmap=sns.color_palette("icefire", as_cmap=True)
@@ -27,93 +27,103 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     omega = float(params['omega'])
     alpha = float(params['alpha'])
 
-    fig, ax= plt.subplots(layout="constrained", figsize = (10, 10*Ly/Lx))
+    #SET UP FIGURE
+    if Ly > Lx:
+        figSize = (10*Lx/Ly, 10)
+    else:
+        figSize = (10, 10*Ly/Lx)
+    fig, ax= plt.subplots(layout="constrained", figsize = figSize)
     ax.set_xlim([0, Lx])
     ax.set_ylim([0, Ly])
-    ax.set_title(f"N={N}, $v_0=${v0:.1f}, $\\Delta r_o=${ro - rr:.1f}, $\\Delta r_a=${ra - ro:.2f}, $\\sigma=${sigma:.2f}, $\\omega=${omega*180/np.pi:.1f}, $\\alpha=${alpha*180/np.pi:.1f}")
-    ax.axhline(y = 10, color='k', linestyle='--')
+    ax.set_title(f"N={N}, $v_0=${v0:.2f}, $\\Delta r_o=${ro - rr:.1f}, $\\Delta r_a=${ra - ro:.2f}, $\\sigma=${sigma:.2f}, $\\omega=${omega*180/np.pi:.1f}, $\\alpha=${alpha*180/np.pi:.1f}")
     plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
-
+    if bool(params.get("boundaryDynamics", False)):
+        ax.axhline(y = 10, color='k', linestyle='--')
+    
+    # SET UP OBJECTS TO ANIMATE
     time_text = ax.text(0.02, 0.95, '', transform = ax.transAxes)
     if showShapes:
         plotShape, = ax.plot([], [], 'r-', lw=2)
     if fishObject == "quiver":
-        qv = ax.quiver(poss[0,:,0], poss[0,:,1], np.cos(orients[0,:]), np.sin(orients[0,:]), normalizeAngle(orients[0,:]), clim=[-np.pi, np.pi], cmap=sns.color_palette("icefire", as_cmap=True))
+        qv = ax.quiver(poss[startIter,:,0], poss[startIter,:,1], np.cos(orients[startIter,:]), np.sin(orients[startIter,:]), normalizeAngle(orients[startIter,:]), clim=[-np.pi, np.pi], cmap=sns.color_palette("icefire", as_cmap=True))
     elif fishObject == "rings":
         rr = params['rr']
         circAll=[]
         for j in range(N):
-            circ = plt.Circle((poss[0,j,0],poss[0,j,1]), rr/2, edgecolor = cmap(normalizeAngle(orients[0,j])), linewidth=2, linestyle = 'solid', alpha=1, fill=False)
+            circ = plt.Circle((poss[startIter,j,0],poss[startIter,j,1]), rr/2, edgecolor = cmap(normalizeAngle(orients[0,j])), linewidth=2, linestyle = 'solid', alpha=1, fill=False)
             circAll.append(ax.add_artist(circ))
     if showInteractionZones:
         N2 = 1
         circAtt = []
         circOri = []
         for i in range(N2):
-            circ = plt.Circle((poss[0,i,0],poss[0,i,1]), ra, color='green', linestyle = 'dotted', fill=False)
+            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ra, facecolor=mcolors.to_rgba('green', alpha=0.2), edgecolor=mcolors.to_rgba('green', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
             circAtt.append(ax.add_patch(circ))
-            circ = plt.Circle((poss[0,i,0],poss[0,i,1]), ro, color='blue', linestyle = 'dotted', fill=False)
+            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ro, facecolor=mcolors.to_rgba('blue', alpha=0.2), edgecolor=mcolors.to_rgba('blue', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
             circOri.append(ax.add_artist(circ))
 
     def init():
         pass
 
     def animate(i):
-        print(i)
+        if i % 10 == 0:  # Print every 10th iteration
+            print(i)
         animationTuple = ()
-        cos, sin= np.cos(orients[i]), np.sin(orients[i])
+        orient = orients[startIter + i]
+        pos = poss[startIter + i]  # Use the positions from the current iteration
+        cos, sin= np.cos(orient), np.sin(orient)
 
         if kinematicInfo:
-            pol = polarizationOrderParameter(poss[i], orient)
+            pol = polarizationOrderParameter(pos, orient)
             time_text.set_text(f"Iter: {i}, Pol: {pol:.2f}")
         else:
             time_text.set_text(f"Iter: {i}")
         animationTuple = animationTuple + (time_text,)
 
         if showShapes:
-            shape = shapes[i]
+            shape = shapes[startIter + i]
             plotShape.set_data(shape[:,0], shape[:,1])
             animationTuple = animationTuple + (plotShape,)
 
         if fishObject == "quiver":
-            qv.set_offsets(poss[i])
-            qv.set_UVC(cos, sin, normalizeAngle(orients[i]))
+            qv.set_offsets(pos)
+            qv.set_UVC(cos, sin, normalizeAngle(orient))
             animationTuple = animationTuple + (qv,)
         elif fishObject == "rings":
             for j in range(N):
-                circAll[j].set_edgecolor(cmap(normalizeAngle(orients[i,j])))
-                circAll[j].center = poss[i,j,0], poss[i,j,1]
+                circAll[j].set_edgecolor(cmap(normalizeAngle(orient[j])))
+                circAll[j].center = pos[j,0], pos[j,1]
             animationTuple = animationTuple + tuple(circAll)
         
         if showInteractionZones:
             for j in range(N2):
-                circOri[j].center = poss[i,j,0], poss[i,j,1]
-                circAtt[j].center = poss[i,j,0], poss[i,j,1]
+                circOri[j].center = pos[j,0], pos[j,1]
+                circAtt[j].center = pos[j,0], pos[j,1]
             animationTuple += tuple(circOri + circAtt)
 
         return animationTuple
 
     # anim = FuncAnimation(fig, animate, np.arange(1, videoIters), interval = 0.5, blit = True, frames=::2) #skip every other frames
-    anim = FuncAnimation(fig, animate, np.arange(videoIters), interval = 0.5, blit = True)
+    anim = FuncAnimation(fig, animate, np.arange(endIter - startIter), interval = 0.5, blit = True)
 
-    anim.save(f"{REPO_PATH}/contour2.mp4", writer = 'ffmpeg', fps = 20, dpi = 200, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
+    anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 200, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
     return 0
 
-
-iterations = 50000
-newF = 'testRect'
+newF = 'testRect3'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
-seed = 3
+seed = 0
 fileName = ""
 path = f"{folder}run{seed}/{fileName}"
 
-videoIters = 200
+startIter = 0
+endIter = 5000
 
 params = loadDictFromCSV(f"{folder}/params.csv")
 
 poss= []
 orients = []
 shapes = []
+counter = 0
 with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
     try:
         while True:
@@ -122,12 +132,15 @@ with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
             poss.append(position)
             orients.append(orient)
             shapes.append(shape)
+            counter += 1
+            if counter > endIter:
+                break
     except EOFError:
         pass
 print("Done reading file")
 poss = np.array(poss)
 orients = np.array(orients)
 
-videoIters = min(videoIters, poss.shape[0])  # Ensure we don't exceed the number of iterations available
+endIter = min(endIter, poss.shape[0])  # Ensure we don't exceed the number of iterations available
 
 makeVideo(fishObject = "quiver", kinematicInfo = False, showShapes = True, showInteractionZones = True)
