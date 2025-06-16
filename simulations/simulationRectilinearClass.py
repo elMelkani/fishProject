@@ -80,6 +80,7 @@ class fishSimulationRect:
 
         success = True
         polarizations = np.zeros(self.iterations)
+        yCenters = np.zeros(self.iterations)
         shapePercentages = np.zeros(self.iterations)
         for i in tqdm(range(self.iterations), ascii=True):
             pos = self.pos
@@ -108,7 +109,9 @@ class fishSimulationRect:
 
             shapePercentages[i] = shapePercentage
 
+            yCenters[i] = np.mean(pos[:, 1])  # Store the mean y-coordinate of the fish
+
             yield (pos, orient, contourPoints)
         #When the generating loop is exhausted, we send health details of simulation
-        return (success, i + 1, polarizations, shapePercentages, polarizations) 
+        return (success, i + 1, polarizations, yCenters/self.Ly, shapePercentages) 
         #i + 1 since this is the value at which things are not computed. if run was successful i + 1 = iterations

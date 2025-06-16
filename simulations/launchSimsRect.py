@@ -23,15 +23,17 @@ def launchCompute(seed):
     temp['seed'] = seed
     simulator = fishSimulationRect(temp)
     gen = simulator.simulateContinuous() #create a generator
-    with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "wb") as f: #use ab to append
-        while True:
-            try:
-                result = next(gen)
-                pickle.dump(result, f)
-            except StopIteration as e: #The generator is exhausted
-                successBool, endIter, polarizations, millings, shapePercentages = e.value  # Capture the returned value
-                break  # Exit loop when generator is exhausted
-                # if the run was successful, endIter is iteration.
+    file_path = f"{folder}run{seed}/{fileName}{seed}.pkl"
+    if not os.path.exists(file_path):
+        with open(file_path, "wb") as f:  # use ab to append
+            while True:
+                try:
+                    result = next(gen)
+                    pickle.dump(result, f)
+                except StopIteration as e: #The generator is exhausted
+                    successBool, endIter, polarizations, millings, shapePercentages = e.value  # Capture the returned value
+                    break  # Exit loop when generator is exhausted
+                    # if the run was successful, endIter is iteration.
     print(f"Final success of run {seed}: {successBool}")
     with open(f"{folder}run{seed}/{fileName}orders.pkl", "wb") as f:
         allOrders = np.array([polarizations[:endIter], millings[:endIter], shapePercentages[:endIter]])
@@ -42,25 +44,32 @@ def launchCompute(seed):
     return (successBool, endIter)
 
 if platform=='darwin': #mac
-    numRealizations = 4
+    numRealizations = 0
     nProcesses = min(numRealizations, 8)
 else:
-    numRealizations = 4
+    numRealizations = 5
     nProcesses = min(numRealizations, 25)
 
-packing = 1 #packing fraction
-N, iterations = 2000, 20000
+packing = 0.5 #packing fraction
+N, iterations = 5000, 20000
 Lx = 120*2
 Ly = 8*N*packing/Lx
 boundaryDynamics = True 
 
+
+packing = 1.2
+N, iterations = 1000, 30000 #use N 4500
+Lx = 40*2
+Ly = np.pi*N*packing/Lx
+boundaryDynamics = True 
+
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 6.0, #radius of orientation zone
-    "ra": 6.5, # 7 radius of attraction zone
+    "ro": 7.0, #radius of orientation zone
+    "ra": 7.5, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.15, # 25 should always be smaller than rr/dt
-    "sigma": 0.15, #strength of noise
+    "v0": 0.1, # 25 should always be smaller than rr/dt
+    "sigma": 0.05, #strength of noise
     "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
     "Lx": Lx, #
@@ -72,7 +81,7 @@ params = {
     "seed": 21
 }
 
-newF = 'testRectLong'
+newF = 'testRectSmall'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

@@ -258,7 +258,7 @@ def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = Fal
     Returns:
         coef (float): Coefficient of the power law.
     """
-    upperBound = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
+    upperBound = 6.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
     lowerBound = -6.0
     mask = x > 0
     x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log

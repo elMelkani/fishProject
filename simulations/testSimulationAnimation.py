@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
 from simulationRectilinearClass import fishSimulationRect
-from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary
+from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
 
 plt.ioff() #turn off interactive mode
 
@@ -38,24 +38,24 @@ def randomPositions():
 
 np.random.seed(123)
 
-packing = 1 
+packing = 1.2
 
 # N, iterations = 2000, 20000 #use N 4500
 # Lx = 50*2
 # Ly = 8*N*packing/Lx
 
-N, iterations = 2000, 20000 #use N 4500
-Lx = 120*2
-Ly = 8*N*packing/Lx
+N, iterations = 1000, 20000 #use N 4500
+Lx = 40*2
+Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
 
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 6.0, #radius of orientation zone
-    "ra": 6.5, # 7 radius of attraction zone
+    "ro": 7.0, #radius of orientation zone
+    "ra": 7.5, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.15, # 25 should always be smaller than rr/dt
-    "sigma": 0.15, #strength of noise
+    "v0": 0.1, # 25 should always be smaller than rr/dt
+    "sigma": 0.05, #strength of noise
     "alpha": np.pi*250/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
     "Lx": Lx, #

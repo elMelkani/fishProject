@@ -9,6 +9,7 @@ import os
 
 import init_phycalc
 from fishTools.fileManagement import createFolder, writeRowsToCSV, REPO_PATH, remoteBool
+from fishTools.fitting import fitPowerLawLinear
 
 def noise():
     return sigma*(np.random.randn(Ny)+1j*np.random.randn(Ny))
@@ -51,6 +52,20 @@ def computeBC(params): #computes with new bc
     rg = r.allgather_data('g')
     layerDiff = abs(rg[-1] - rg[-2])
     h = rg[-1]/S
+
+    # if plotEnsemble:
+        # y_plot = ybasis.global_grid(dist, scale=1).ravel()
+        # ng = n.allgather_data('g')
+        # rg = r.allgather_data('g')
+        # if dist.comm.rank == 0:
+        #     plt.figure(constrained_layout=True, figsize=(12, 8))
+        #     plt.plot(y_plot, ng.T.real, label = r"Re $\delta n(q, y, \omega)$")
+        #     plt.plot(y_plot, ng.T.imag, ':', label = r"Im $\delta n(q, y, \omega)$")
+        #     plt.plot(y_plot, rg.T.real, label = r"Re $\delta \rho(q, y, \omega)$")
+        #     plt.plot(y_plot, rg.T.imag, ':', label = r"Im $\delta \rho(q, y, \omega)$")
+        #     plt.legend()
+        #     plt.title(rf"BVP in Fourier space with $q={q}$ and $\omega = {omega}$")
+        #     plt.xlim(-Ly,0)
     return (h, layerDiff)
 
 def theoryCalcs():
@@ -69,7 +84,7 @@ def theoryCalcs():
 
 #Dedalus global setup
 dtype = np.complex128
-Ny = 2048
+Ny = 2**13 #number of Chebyshev modes
 dealias = 1
 
 saveFile = False
@@ -80,31 +95,42 @@ if remoteBool:
 else: #mac
     numRealizations = 16
     nProcesses = min(numRealizations, 8)
+colors = plt.cm.viridis(np.linspace(0, 1, numRealizations))
 
-
-newF = 'comprehensive2'
+newF = 'subs2'
 folder = os.path.join(REPO_PATH, f"sde/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
 fileName = ""
-
 sigma = 1.0
-ll = 0.8 #lambda_1
+
+# subs1
+# ll = 0.8 #lambda_1
+# v1 = 1.1
+# K = 9.7
+# D = 0.5
+# v0 = 1.0
+# beta = -0.2
+# gamma = 4.
+
+# subs2
+ll = 0.997 #lambda_1
 v1 = 1.1
 K = 9.7
 D = 0.5
 v0 = 1.0
-beta = -0.2
+beta = 0.741
 gamma = 4.
 
-qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2])
+qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.035, 0.05, 0.1, 0.2])
+# qs = np.array([0.001])
 omValues = 130
 
-compareMathematica = False
+compareMathematica = True
 makeDispersionPlot = True
 makePowerPlot = True
-loadEnsemble = False
-saveEnsemble = True
+loadEnsemble = True
+saveEnsemble = False
 plotEnsemble = False
 
 params = {
@@ -124,10 +150,10 @@ if __name__ == "__main__":
     om1P, om1N, om2P, om2N, qy1, qy2 = theoryCalcs()
     powerMeans = np.zeros(len(qs))
     powerStds = np.zeros(len(qs))
-    for index, q in enumerate(qs):
+    for qIndex, q in enumerate(qs):
         S = 1j*beta*q - gamma*q**2
         print(f"Penetration depth is {1/(qy1*q*q):.2f} and {1/(qy2*q*q):.2f}")
-        print(f"Frequency at {(om1P*q):.3f} and {(om1N*q):.3f}")
+        print(f"Frequency at {(om1P*q):.4f} and {(om1N*q):.4f}")
         diff = abs(om1P - om1N)*q
         omegas = np.linspace(om1N*q - diff, om1P*q + diff, omValues)
         dOmega = omegas[1] - omegas[0]
@@ -142,14 +168,13 @@ if __name__ == "__main__":
 
         for lengthFactor in [13]:
             Ly = lengthFactor*max(1/(qy1*q*q), 1/(qy2*q*q))
+            Ly = 50000
             params = (ll,v1,K,D,v0,beta,gamma,S,q,Ly,)
         
             means = np.zeros(omValues)
             stds = np.zeros(omValues)
 
-            # ensembleSum = np.zeros((numRealizations, 1), dtype = dtype)
-            powerSpectra = 0.0
-            for j, omega in enumerate(omegas):
+            for omIndex, omega in enumerate(omegas):
                 actuallyCompute = False
                 if loadEnsemble:
                     try:
@@ -173,66 +198,56 @@ if __name__ == "__main__":
                         pickle.dump(h_Ensemble, open(rf'{folder}ensemble/{fileName}_ensemble_q={q:.4f}_om={omega:.5f}.pkl','wb'), protocol=4)
                 if plotEnsemble:
                     print('TODO: Plot ensemble')
-                # if makePowerPlot:
-                    # ensembleSum += (h_Ensemble.reshape(numRealizations, 1) * np.conj(h_Ensemble.reshape(numRealizations, 1)))*dOmega
                 correlationValue = np.mean(np.abs(h_Ensemble)**2, axis=0) # this is the physical quantity, averaged over the ensemble
                 correlationStd = np.std(np.abs(h_Ensemble)**2, axis=0) # this is the standard deviation; not sure what it means physically
-                # hqhq = np.abs(h_Ensemble)
-                # logCorrelations = np.log(hqhq)
-                means[j] = correlationValue
-                stds[j] = correlationStd
-                powerSpectra += dOmega*correlationValue
-            powerMeans[index] = powerSpectra
-            # powerStds[index] = np.std(powerSpectra)
-            # powerMeans[index] += np.mean(dOmega*hqhq**2, axis = 0)
-            # powerStds[index] += np.std(dOmega*hqhq**2, axis = 0)
+                means[omIndex] = correlationValue
+                stds[omIndex] = correlationStd
+                powerMeans[qIndex] += dOmega*correlationValue # integrating to get the power spectrum
             if makeDispersionPlot:
                 ax.plot(omegas, means, 'o-', label=rf"$\langle |h(q,\omega)|^2 \rangle$, L={lengthFactor}")
                 if compareMathematica:
-                    data = np.loadtxt(f"{REPO_PATH}/analytics/data_{q:.4f}.csv", delimiter=",")
-                    x_math, y_math = data[:, 0], data[:, 1]
-                    ax.plot(x_math, 60*y_math, label='Mathematica prediction', linestyle='--')
+                    try:
+                        data = np.loadtxt(f"{REPO_PATH}/analytics/data/subs2_data_q_{q:.4f}.csv", delimiter=",")
+                        x_math, y_math = data[:, 0], data[:, 1]
+                        factor = 1
+                    # if q == 0.01:
+                        # factor = 16
+                    # elif q == 0.02:
+                        # factor = 3
+                    # else:
+                        # factor = 1
+                        ax.plot(x_math, factor*y_math, label='Mathematica prediction', linestyle='--')
+                    except FileNotFoundError:
+                        print(f"Mathematica data file not found for q={q:.4f}. Skipping comparison.")
+
                 ax.set_yscale('log')
                 ax.legend()
                 plt.savefig(rf'{folder}{fileName}dispersionLog_q={q:.4f}.png', dpi=350)
                 ax.set_yscale('linear')
-                ax.fill_between(omegas, means - stds, means + stds, alpha=0.1, label=rf"±1 Std Dev, L={lengthFactor}")
+                ax.fill_between(omegas, means - stds, means + stds, alpha=0.1, label=rf"±1 Std Dev, L={Ly}")
                 ax.legend()
                 plt.savefig(rf'{folder}{fileName}dispersion_q={q:.4f}.png', dpi=350)
                 plt.close(fig)
 
-
-
     if makePowerPlot:
-        # powerMeans = (omegas[1] - omegas[0])*powerMeans.real  # Multiply with delta omega
-        # powerStds = (omegas[1] - omegas[0])*powerStds.real  # Multiply with delta omega
-        # powerMeans = np.exp(powerMeans)  # Undo the log
-        # powerStds = np.exp(powerStds)  # Undo the log
         fig, ax = plt.subplots(tight_layout=True, figsize=(8.0, 4.5))
         ax.set_title(r"Power spectrum")
         ax.set_xlabel(r"$q$")
         ax.set_ylabel(r"$ \int d \omega \, \langle |h(q,\omega)|^2 \rangle$")
         ax.plot(qs, powerMeans, 'o-', label='Power spectrum')
-        ax.plot(qs, 0.00002*qs**(-6), ':', label='6')
-        ax.plot(qs, 10000*qs**(-2), ':', label='2')
-        # ax.fill_between(qs, powerMeans - powerStds, powerMeans + powerStds, alpha=0.1, label='±1 Std Dev')
+
+        coef, pow = fitPowerLawLinear(qs, powerMeans, power = None, fixedPower = False, coefPositive = True)
+        ax.plot(qs, coef*qs**(pow), ':', label=f'Fit: {coef:.2e} $q^{{{pow:.2f}}}$', color='orange')
+
+        if compareMathematica:
+            try:
+                data = np.loadtxt(f"{REPO_PATH}/analytics/data/subs2_power.csv", delimiter=",")
+                ax.plot(data[:, 0], data[:, 1], label='Mathematica prediction', linestyle='--')
+            except FileNotFoundError:
+                pass
         ax.legend()
         ax.set_xscale('log')
         ax.set_yscale('log')
         plt.savefig(rf'{folder}{fileName}power.png', dpi=350)
         plt.close(fig)
         # plt.show()
-
-
-    # colors = plt.cm.viridis(np.linspace(0, 1, numRealizations))
-    # fig = plt.figure(figsize=(18, 12))
-    # ax3 = fig.add_subplot(1, 1, 1)
-
-    # for i, h in enumerate(h_Ensemble):
-    #     ax3.plot(tSequence, h.real, color=colors[i], linestyle='-')
-    #     ax3.plot(tSequence, h.imag, color=colors[i], linestyle=':')
-    # plt.tight_layout()
-    # plt.show()
-    # if saveFile:
-    #     plt.savefig(rf'{folder}h_{fileName}.jpeg')
-
