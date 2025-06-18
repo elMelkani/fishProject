@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from matplotlib import lines
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
@@ -33,45 +32,64 @@ def cartesian2polar(contour, checkClockwise = False):
 
 class shapeAnalysis:
     # There are three mutually exclusive ways to create the object. Shapes, correlations, or dictionary of analysis. The other two should be None.
-    def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1, plotRawPath = None):
-        self.dt = dt
-
-        # Initialize everything to default values
-        self.GSD = 1 # scaling factor in m/pixel
+    def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
+        
+        self.dt = dt # time step: 1 for simulation, 1/60 for video
+        # Initialize everything else to default values
+        self.GSD = None # scaling factor in m/pixel
+        self.isClockwise = True # True means clockwise, False means counter-clockwise
         self.characteristicString = None # string to be used in plots
+
+        self.shapes = None
+        self.iterations = None
+        self.tSequence = None
+
+        self.rRaw = None
+        self.meanShape = None
         self.hQs = None # height deviations as a function of q and t
         self.meanRadius = None # mean radius of flock in pixels
+
         self.correlations = None # correlations of the height deviations
         self.correlationDeviations = None # standard deviation of the correlations
+        self.modeMax = None
+
         self.complexExpFitParams = None # fit parameters of the complex exponential sum fitting the correlations
         self.errorsFit = None # errors of the fit
         self.fittedTimes = None # max time considered for creating the fit
         self.fittingFunctions = None # created from tSequence and the fit parameters
         self.fitParamsPowerLawCoefs = None # coefficients of the power law fits on the parameters of the fitting functions
         self.fitParamsPowers = None # corresponding powers of the power law fits
-        self.meanShape = None # mean shape of the flock
-        self.isClockwise = True # True means clockwise, False means counter-clockwise
 
         if shapes is None and correlationData is None and analysisDictionary is not None: #build from dictionary
-            self.hQs = analysisDictionary["hQs"]
+            self.GSD = analysisDictionary["GSD"]
+            self.isClockwise = analysisDictionary["isClockwise"]
             self.tSequence = analysisDictionary["tSequence"]
+
+            self.shapes = analysisDictionary["shapes"]
+            self.meanShape = analysisDictionary["meanShape"]
+            self.rRaw = analysisDictionary["rRaw"]
+            self.hQs = analysisDictionary["hQs"]
             self.meanRadius = analysisDictionary["meanRadius"]
+
             self.correlations = analysisDictionary["correlations"]
             self.correlationDeviations = analysisDictionary["correlationDeviations"]
+
             self.complexExpFitParams = analysisDictionary["complexExpFit"]
             self.errorsFit = analysisDictionary["errorsFit"]
             self.fittedTimes = analysisDictionary["fittedTimes"]
             self.fittingFunctions = analysisDictionary["fittingFunctions"]
             self.fitParamsPowerLawCoefs = analysisDictionary["fitParamsPowerLawCoefs"]
             self.fitParamsPowers = analysisDictionary["fitParamsPowers"]
+
             self.iterations = len(self.tSequence)
+            self.dt = self.tSequence[1] - self.tSequence[0]
             return
         if shapes is not None and correlationData is None and analysisDictionary is None: #build from shapes
             self.shapes = shapes
             self.iterations = len(shapes)
             self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint = False) #array of time points will have same size as iterations
-            self.computeShapeDeviations(plotRawPath = plotRawPath) # will compute mean radius and hQs
-            print(f"Shape analysis object created with {self.iterations} time points.")
+            self.computeShapeDeviations() # will compute mean radius and hQs
+            print(f"Shape analysis object created with {self.iterations} time points and fluctuations computed.")
         if shapes is None and correlationData is not None and analysisDictionary is None: #build from shapes
             correlations, correlationDeviations = correlationData
             self.iterations = correlations.shape[1]
@@ -79,42 +97,40 @@ class shapeAnalysis:
             self.correlations = correlations
             self.correlationDeviations = correlationDeviations
             print(f"Shape analysis object created with {self.iterations} time points.")
-
         return
     
-    def prepareAnalysisDict(self):
+    def prepareAnalysisDict(self): #TODO: cut hqs up to modeMax
         analysis = {
+            "GSD": self.GSD,
+            "isClockwise": self.isClockwise,
+            "tSequence": self.tSequence,
+
+            # "shapes": self.shapes,
+            "rRaw": self.rRaw,
             "hQs": self.hQs,
             "meanShape": self.meanShape,
-            "tSequence": self.tSequence,
             "meanRadius": self.meanRadius,
+
             "correlations": self.correlations,
             "correlationDeviations": self.correlationDeviations,
+
             "complexExpFit": self.complexExpFitParams,
             "errorsFit": self.errorsFit,
             "fittedTimes": self.fittedTimes,
             "fittingFunctions": self.fittingFunctions,
             "fitParamsPowerLawCoefs": self.fitParamsPowerLawCoefs,
-            "fitParamsPowers": self.fitParamsPowers,
-            "isClockwise": self.isClockwise,
-            "GSD": self.GSD,
+            "fitParamsPowers": self.fitParamsPowers
         }
         return analysis
-
-    def buildFromshapes(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None):
-        #does all the analysis given self has shapes
-        self.computeCorrelations(modeMax)
-        self.analyzeCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits)
-        return 1
     
-    def analyzeCorrelations(self, modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None): 
+    def analyzeCorrelations(self, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None, mode = 'doubleExp'): 
         #does all the analysis on the computed correlations
-        self.fitTimeCorrelations(whichZero, modeMax, inits)
-        self.fitParams(fitModeMin, fitModeMax, fitPowers)
+        self.fitTimeCorrelations(whichZero, inits, mode)
+        self.fitParams(fitModeMin, fitModeMax, fitPowers, mode)
         return 1
    
     # Shape analysis functions
-    def computeShapeDeviations(self, signalProcess = False, plotRawPath = None):
+    def computeShapeDeviations(self, signalProcess = False):
         if self.shapes is None:
             raise ValueError("Shapes not yet defined")
         shapes = self.shapes 
@@ -129,7 +145,7 @@ class shapeAnalysis:
         for i in range(iterations):
             if self.shapes[i].geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
                 largest = max(self.shapes[i].geoms, key=lambda p: p.area)
-                shapePercentage = shapePercentageOrderParameter(self.shapes[i]) # percentage of area in the largest polygon
+                shapePercentage, _ = shapePercentageOrderParameter(self.shapes[i]) # percentage of area in the largest polygon
                 print(f"Contour breaks into several polygons at iteration {i}. We take shape with {shapePercentage:.2f} fractional area.")
                 shape_x, shape_y = largest.exterior.coords.xy
             else: #single polygon
@@ -140,29 +156,110 @@ class shapeAnalysis:
             rRaw[i] =  np.interp(angleArray, thetas, rs, period=2*np.pi) #interpolate r(theta) to a array of angles of #interpolationPoints values
             if signalProcess:
                 rFiltered[i] = signal.filtfilt(b, a, rRaw[i], axis=0)
-        self.rRaw = rRaw
         meanShape = np.mean(rRaw, axis=0) #this mean is over time. rRaw has shape (iterations, 1000).
         meanRadius = np.mean(meanShape) #this mean is over angles
         print(f"Mean radius is {meanRadius:.2f}")
         hQs = fft.rfft(rRaw - meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
         hQs[:,1:] *= 2 #To account for negative frequencies which have the same amplitude because we are dealing with real function.
 
+        self.rRaw = rRaw
+        self.meanShape = meanShape
         self.meanRadius = meanRadius
         self.hQs = hQs
-        self.meanShape = meanShape
-
-        if plotRawPath is not None: #plot the raw shapes
-            self.plotRawShapes(plotRawPath, rRaw, angleArray)
         return meanRadius
+
+    def computeCorrelations(self, modeMax):
+        self.correlations = np.zeros((modeMax, self.iterations), dtype=complex) #correlations of the height deviations as a function of q and t
+        for i in range(modeMax):
+            if not self.isClockwise: #counterclockwise flock or a simulation
+                self.correlations[i] = timeCorrelation(self.hQs[:,i]) #see time correlation defintion to see why we conjugate hQs.
+            else:
+                self.correlations[i] = timeCorrelation(np.conj(self.hQs[:,i])) #see time correlation defintion to see why we conjugate hQs.
+        self.correlationDeviations = np.zeros((modeMax, self.iterations)) #zero standard deviation since single run
+        self.modeMax = modeMax
+        return self.correlations
     
-    def plotRawShapes(self, path, rRaw, angleArray):
+    def fitTimeCorrelations(self, whichZero, inits=None, mode = 'doubleExp'):
+        if mode == 'doubleExp':
+            nParams = 7 #7 parameters for double exponential fit
+        elif mode == 'singleExp':
+            nParams = 3 #3 parameters for single exponential fit
+        complexExpFit = np.zeros((self.modeMax, nParams)) #for each mode
+        errorsFit = np.zeros((self.modeMax,1))
+        fittedTimes = np.zeros(self.modeMax)
+        fitters = []
+        for i in range(self.modeMax):
+            if i==0 or i==1: #we will not fit for these.
+                complexExpFit[i], errorsFit[i], fittedTimes[i] = np.zeros(nParams), 0, self.iterations - 1
+                fitters.append(np.zeros(self.iterations))
+                continue
+            corr = self.correlations[i]
+            if inits is None: # we guess some initial conditions
+                if nParams == 3:
+                    initParams = np.array([corr[0].real, 1, 1])
+                elif nParams == 7:
+                    initParams = np.array([corr[0].real, corr[0].real, 0, 1, 1, -1, 1])
+            else:
+                initParams = inits[i-2] #conventionally inits provided start from mode 2
+            (complexExpFit[i], errorsFit[i], fittedTimes[i], fitter, eqn) = getFit(self.tSequence, corr, whichZero, initParams = initParams, mode = mode)
+            fitters.append(fitter)
+        if nParams == 7:
+            self.complexExpFitParams = processParameters(complexExpFit, "byOmega").copy() #reorder the parameters
+        else:
+            self.complexExpFitParams = complexExpFit.copy()
+        self.errorsFit = errorsFit
+        self.fittedTimes = fittedTimes
+        self.fittingFunctions = fitters
+        return 1
+    
+    def fitParams(self, fitModeMin, fitModeMax, fitPowers, mode = 'doubleExp'):
+        qFitArray = np.arange(fitModeMin, fitModeMax, dtype=float)
+        if mode == 'doubleExp':
+            fittingCoefs = np.zeros(7)
+            optimalFitPowers = np.zeros(7)
+            for i in range(7):
+                if i==4 or i==6: #lambdas: want to ensure positive coef here
+                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], coefPositive=True)
+                if i==3 or i==5: #omegas: want to ensure fixed power = 1 here
+                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower=True)
+                else:
+                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+            print(f"Optimal fitting powers for double exponential fit: {optimalFitPowers}")
+        elif mode == 'singleExp':
+            fittingCoefs = np.zeros(3)
+            optimalFitPowers = np.zeros(3)
+            for i in range(3):
+                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+            print(f"Optimal fitting powers for single exponential fit: {optimalFitPowers}")
+        self.fitParamsPowerLawCoefs = fittingCoefs
+        self.fitParamsPowers = optimalFitPowers
+        return fittingCoefs
+
+    def prepareForPlot(self):
+        if self.GSD is None:
+            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$]"
+        else:  
+            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius * self.GSD:.2f}$ m, $T = {int(self.tSequence[-1])}$ s]"
+    
+    def giveSecondAxisWrapper(self, ax):
+        if self.GSD is not None:
+            scalingFactor = 1/(self.meanRadius * self.GSD)
+            giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+            return 1
+        else:
+            return 0
+    
+    # Shape statistics plotting functions
+
+    def figRawShapes(self, path):
         print('Plotting 3d shapes')
-        T = rRaw.shape[0] 
-        interpolationPoints = rRaw.shape[1]
+        T = self.rRaw.shape[0] 
+        interpolationPoints = self.rRaw.shape[1]
         stride = 30 # plot every 30th point to reduce the number of points plotted
 
-        x_all = rRaw * np.cos(angleArray)  # shape (T, N)
-        y_all = rRaw * np.sin(angleArray)  # shape (T, N)
+        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False)
+        x_all = self.rRaw * np.cos(angleArray)  # shape (T, N)
+        y_all = self.rRaw * np.sin(angleArray)  # shape (T, N)
         z_all = np.repeat(np.arange(T)[:, None], interpolationPoints, axis=1)  # shape (T, N)
 
         layout = go.Layout(
@@ -186,7 +283,7 @@ class shapeAnalysis:
         fig.write_html(rf'{path}shape.html')
 
         x_all = np.array([angleArray]*T)  # shape (T, N)
-        y_all = rRaw # shape (T, N)
+        y_all = self.rRaw # shape (T, N)
 
         layout = go.Layout(
             autosize=False,
@@ -207,80 +304,7 @@ class shapeAnalysis:
         )
         fig.write_html(rf'{path}allRs.html')
 
-    def computeCorrelations(self, modeMax): #TODO: initialize as np array and fill it in a loop
-        correlations = []
-        for i in range(modeMax):
-            if not self.isClockwise: #counterclockwise flock or a simulation
-                corr = timeCorrelation(self.hQs[:,i]) #see time correlation defintion to see why we conjugate hQs.
-            else:
-                corr = timeCorrelation(np.conj(self.hQs[:,i])) #see time correlation defintion to see why we conjugate hQs.
-            correlations.append(corr)
-        self.correlations = np.array(correlations)
-        self.correlationDeviations = np.zeros((modeMax, self.iterations)) #zero standard deviation since single run
-        return self.correlations
-    
-    def fitTimeCorrelations(self, whichZero, modeMax, inits=None, mode = 'doubleExp'):
-        if mode == 'doubleExp':
-            nParams = 7 #7 parameters for double exponential fit
-        elif mode == 'singleExp':
-            nParams = 3 #3 parameters for single exponential fit
-        complexExpFit = np.zeros((modeMax, nParams)) #for each mode
-        errorsFit = np.zeros((modeMax,1))
-        fittedTimes = np.zeros(modeMax)
-        fitters = []
-        for i in range(modeMax):
-            if i==0 or i==1: #we will not fit for these.
-                complexExpFit[i], errorsFit[i], fittedTimes[i] = np.zeros(nParams), 0, self.iterations - 1
-                fitters.append(np.zeros(self.iterations))
-                continue
-            corr = self.correlations[i]
-            if inits is None: # we guess some initial conditions
-                if nParams == 3:
-                    initParams = np.array([corr[0].real, 1, 1])
-                elif nParams == 7:
-                    initParams = np.array([corr[0].real, corr[0].real, 0, 1, 1, -1, 1])
-            else:
-                initParams = inits[i-1] #conventionally inits provided start from mode 1
-            (complexExpFit[i], errorsFit[i], fittedTimes[i], fitter, eqn) = getFit(self.tSequence, corr, whichZero, initParams = initParams, mode = mode)
-            fitters.append(fitter)
-        if nParams == 7:
-            self.complexExpFitParams = processParameters(complexExpFit, "byOmega").copy() #reorder the parameters
-        else:
-            self.complexExpFitParams = complexExpFit.copy()
-        self.errorsFit = errorsFit
-        self.fittedTimes = fittedTimes
-        self.fittingFunctions = fitters
-        return 1
-    
-    def fitParams(self, fitModeMin, fitModeMax, fitPowers):
-        qFitArray = np.arange(fitModeMin, fitModeMax, dtype=float)
-        fittingCoefs = np.zeros(7)
-        optimalFitPowers = np.zeros(7)
-        for i in range(7):
-            if i==4 or i==6: #lambdas: want to ensure positive coef here
-                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], coefPositive=True)
-            if i==3 or i==5: #omegas: want to ensure fixed power = 1 here
-                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower=True)
-            else:
-                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
-        print(f"Optimal fitting powers for double exponential fit: {optimalFitPowers}")
-        self.fitParamsPowerLawCoefs = fittingCoefs
-        self.fitParamsPowers = optimalFitPowers
-        return fittingCoefs
-
-    def fitParamsSingle(self, fitModeMin, fitModeMax, fitPowers):
-        qFitArray = np.arange(fitModeMin, fitModeMax, dtype=float)
-        fittingCoefs = np.zeros(3)
-        optimalFitPowers = np.zeros(3)
-        fittingCoefs[0], optimalFitPowers[0] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,0], fitPowers[0], coefPositive = True)
-        fittingCoefs[0], optimalFitPowers[0] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,1], fitPowers[1], coefPositive = True)
-        fittingCoefs[2], optimalFitPowers[2] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,2], fitPowers[2], coefPositive = True)
-        print(f"Optimal fitting powers for single exponential fit: {optimalFitPowers}")
-        self.fitParamsPowerLawCoefs = fittingCoefs
-        self.fitParamsPowers = optimalFitPowers
-        return fittingCoefs
-
-    def meanShapeAnalysis(self, path):
+    def figMeanShape(self, path):
         meanShapeQs = fft.rfft(self.meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
         interpolationPoints = self.meanShape.shape[0]
         angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing
@@ -288,7 +312,9 @@ class shapeAnalysis:
         coords = np.zeros((interpolationPoints, 2))
         for i, angle in enumerate(angleArray):
             xyz = self.meanShape[i]*np.array([np.cos(angle),np.sin(angle)])
-            coords[i] = self.GSD*xyz
+            coords[i] = xyz
+            if self.GSD is not None:
+                coords[i] *= self.GSD
 
         x, y = coords[:, 0], coords[:, 1]
         fig, axs = plt.subplots(1, 3, figsize=figSizeThreePanel, tight_layout=True)
@@ -317,21 +343,13 @@ class shapeAnalysis:
 
         plt.savefig(rf'{path}shapes')
         plt.close(fig)
-    
-    # Shape statistics plotting functions
-    def prepareForPlot(self):
-        if self.GSD == 1:
-            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$]"
-        else:  
-            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius * self.GSD:.2f}$ m, $T = {int(self.tSequence[-1])}$ s]"
 
-    def figAutoCorrelations(self, path, qArray, particularQs = []): 
+    def figAutoCorrelations(self, path, particularQs = []): 
         counter, until = 0, 0 #tracking for loop
         r, c = 2, 3 #rows and columns
-        modeMax = qArray[-1]
         plotTitle = f"Time-correlations $C_n(t) = \\langle \\Delta_n(\\tau)\\Delta^*_n(t+\\tau) \\rangle_\\tau${self.characteristicString}"
         while until != -1:
-            if counter + r*c < modeMax:
+            if counter + r*c < self.modeMax:
                 until = counter + r*c
             else:
                 until = -1
@@ -368,7 +386,8 @@ class shapeAnalysis:
             plt.savefig(f'{path}corr_q{q}')
             plt.close()
 
-    def figPower(self, path, qArray):
+    def figPower(self, path):
+        qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
         amps = self.correlations[2:,0].real #it is already real but added for safety.
         # coef, power = fitPowerLaw(qArray, amps)
         # coef, power = fitPowerLawLinear(qArray, amps, coefPositive = False)
@@ -391,14 +410,12 @@ class shapeAnalysis:
         plt.ylabel("$C_n(0)$")
         plt.xlabel("Mode number $n$")
 
-        if not self.GSD == 1:
-            scalingFactor = 1/(self.meanRadius * self.GSD)
-            giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$", logScale = True)
+        self.giveSecondAxisWrapper(ax)
 
         plt.savefig(rf'{path}power')
         plt.close()
 
-    def figDispersion(self, path, qArray, normalizeBy = 'area', particularQs = []):
+    def figDispersion(self, path, normalizeBy = 'area', particularQs = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
         if normalizeBy == 'area':
             dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
@@ -417,9 +434,7 @@ class shapeAnalysis:
 
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)
-        if self.GSD is not None:
-            scalingFactor = 1/(self.meanRadius * self.GSD)
-            giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+        self.giveSecondAxisWrapper(ax)
 
         plt.savefig(rf'{path}dispersion_{normalizeBy}')
         plt.close()
@@ -435,7 +450,8 @@ class shapeAnalysis:
             plt.savefig(rf'{path}_dispersion_q{q}')
             plt.close()
 
-    def figParams(self, path, qArray, flockSpeed, zoom = False):
+    def figParams(self, path, flockSpeed, zoom = False):
+        qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
         complexExpFit = processParameters(self.complexExpFitParams, "byOmega").copy()
         powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
 
@@ -462,14 +478,12 @@ class shapeAnalysis:
         if self.dt < 0.2:
             multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
         else:
-            multiplier = flockSpeed #no corrections for simulation.
+            multiplier = flockSpeed/self.meanRadius #no corrections for simulation.
 
         axs[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$", color='magenta') #flock speed in m/s
         for i in range(3):
             axs[i].legend()
-            if not self.GSD == 1:
-                scalingFactor = 1/(self.meanRadius * self.GSD)
-                giveSecondAxis(axs[i], scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+            self.giveSecondAxisWrapper(axs[i])
 
         addLabel = ''
         if zoom:
@@ -486,7 +500,8 @@ class shapeAnalysis:
         fig.savefig(rf'{path}params{addLabel}')
         plt.close()
     
-    def figParamsSingle(self, path, qArray, flockSpeed):
+    def figParamsSingle(self, path, flockSpeed):
+        qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
         fitParams = self.complexExpFitParams[2:]
 
         fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize = figSizeThreePanel)
@@ -516,13 +531,11 @@ class shapeAnalysis:
         if self.dt < 0.2:
             multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
         else:
-            multiplier = flockSpeed #no corrections for simulation.
-        axes[1].plot(qArray, qArray*multiplier, "--", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
+            multiplier = flockSpeed/self.meanRadius #no corrections for simulation.
+        axes[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$", color='magenta') #flock speed in m/s
 
         for i in range(3):
             axes[i].legend()
-            if not self.GSD == 1:
-                scalingFactor = 1/(self.meanRadius * self.GSD)
-                giveSecondAxis(axes[i], scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
+            self.giveSecondAxisWrapper(axes[i])
         fig.savefig(rf'{path}paramsSingle')
         plt.close()

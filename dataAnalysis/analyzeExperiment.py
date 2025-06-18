@@ -4,6 +4,7 @@ import os
 import numpy as np
 from shapely.geometry import Polygon
 import pandas as pd
+import shutil # for delet
 
 import init_phycalc
 from simulations.analysisClass import shapeAnalysis
@@ -15,6 +16,35 @@ def getModeMax(radius, gsd):
     qMax = 2 * np.pi / 0.5 # fish of 50 cm
     nMax = qMax * physicalRadius
     return int(nMax)
+
+def deleteAnalysisFolder(eventX):
+    print(eventX.path_to_save)
+    folder = str(eventX.path_to_save) + "/"
+    whereToSave = os.path.join(folder, "dataAnalysisBackground/")
+    print(f"Deleting: {whereToSave}")
+    for root, dirs, files in os.walk(whereToSave, topdown=False):
+        for file in files:
+            file_path = os.path.join(root, file)
+            try:
+                os.remove(file_path)
+                print(f"Deleted file: {file_path}")
+            except Exception as e:
+                print(f"Skipped file {file_path} due to error: {e}")
+
+        for dir in dirs:
+            dir_path = os.path.join(root, dir)
+            try:
+                os.rmdir(dir_path)  # Only deletes if empty
+                print(f"Deleted empty folder: {dir_path}")
+            except Exception as e:
+                print(f"Skipped folder {dir_path} due to error: {e}")
+
+    try:
+        os.rmdir(whereToSave)  # Try to remove the top-level folder
+        print(f"Deleted analysis folder: {whereToSave}")
+    except Exception as e:
+        print(f"Skipped analysis folder {whereToSave} due to error: {e}")
+    # shutil.rmtree(whereToSave)
 
 def getShapeObject(eventX, gsd, isClockwise):
     print(eventX.path_to_save)
@@ -30,78 +60,59 @@ def getShapeObject(eventX, gsd, isClockwise):
     shapes = []
     for contour in contourPoints:
         shapes.append(Polygon(contour))
-    shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60, plotRawPath = whereToSave)
+    shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60)
     shapeObject.GSD = gsd # gsd = 0.01m per pixel
     shapeObject.isClockwise = isClockwise # True means clockwise, False means counter-clockwise
+    shapeObject.prepareForPlot()
     return shapeObject, whereToSave
 
 def doAllAnalysis(shapeObject, whereToSave):
     if shapeObject is None:
         print("No shape object")
-        return
-    whichZero = 6
+        return 0
     modeMin, modeMax = 2, getModeMax(shapeObject.meanRadius, shapeObject.GSD) + 5
-    qArray = np.arange(modeMin, modeMax, dtype=float)
-    fitModeMin, fitModeMax = 10, modeMax
-    fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    flockSpeed = 0.25# 0.25 m/s
-
     shapeObject.computeCorrelations(modeMax)
-    shapeObject.analyzeCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None)
-    shapeObject.prepareForPlot()
 
-    # Plots which don't require fitting:
-    shapeObject.meanShapeAnalysis(whereToSave)
-    shapeObject.figPower(whereToSave, qArray)
+    shapeObject.figRawShapes(whereToSave)
+    shapeObject.figMeanShape(whereToSave)
+    shapeObject.figPower(whereToSave)
     ppQs = np.arange(2, 30 + 1, 1) #in intervals of 10
-    shapeObject.figDispersion(whereToSave, qArray, normalizeBy = 'area', particularQs = [])
-    shapeObject.figDispersion(whereToSave, qArray, normalizeBy = 'max', particularQs = [])
+    shapeObject.figDispersion(whereToSave, normalizeBy = 'area', particularQs = [])
+    shapeObject.figDispersion(whereToSave, normalizeBy = 'max', particularQs = [])
+    return 1
+    
+def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
+    whereToSave = os.path.join(whereToSave, f"{mode}/")
+    createFolder(whereToSave)
+    flockSpeed = 0.25# 0.25 m/s
+    if mode == 'doubleExp':
+        whichZero = 6
+        fitModeMin, fitModeMax = 10, shapeObject.modeMax
+        fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+    elif mode == 'singleExp':
+        whichZero = 4
+        fitModeMin, fitModeMax = 5, 30
+        fitPowers = [None, None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 
-    powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits=None, mode = mode)
+
+    powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
     newInits = np.array(powerLawFits).transpose()
-    shapeObject.analyzeCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits )  #use better initial conditions
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode )  #use better initial conditions
 
-    shapeObject.figParams(whereToSave, qArray, flockSpeed, zoom = False)
-    shapeObject.figParams(whereToSave, qArray, flockSpeed, zoom = True)
-    shapeObject.figAutoCorrelations(whereToSave, qArray, particularQs = [])
+    if mode == 'doubleExp':
+        shapeObject.figParams(whereToSave, flockSpeed, zoom = False)
+        shapeObject.figParams(whereToSave, flockSpeed, zoom = True)
+        
+    elif mode == 'singleExp':
+        shapeObject.figParamsSingle(whereToSave, flockSpeed)
 
+    shapeObject.figAutoCorrelations(whereToSave, particularQs = [])
     analysisDict = shapeObject.prepareAnalysisDict()
     np.save(f'{whereToSave}analysis.npy', analysisDict)
     print(f"Saved analysis data to {whereToSave}.")
 
-def doAllAnalysisSingle(shapeObject, whereToSave):
-    if shapeObject is None:
-        print("No shape object")
-        return
-    whichZero = 4
-
-    whereToSaveSingle = os.path.join(whereToSave, "singleExp/")
-    createFolder(whereToSaveSingle)
-    
-    modeMin, modeMax = 2, getModeMax(shapeObject.meanRadius, shapeObject.GSD) + 5
-    qArray = np.arange(modeMin, modeMax, dtype=float)
-    flockSpeed = 0.25# 0.25 m/s
-
-    shapeObject.computeCorrelations(modeMax)
-    shapeObject.fitTimeCorrelations(whichZero, modeMax, inits=None, mode = 'singleExp')
-    shapeObject.prepareForPlot()
-
-    fitModeMin, fitModeMax = 5, 30
-    fitPowers = [None, None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    shapeObject.fitParamsSingle(fitModeMin, fitModeMax, fitPowers)
-
-    powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
-    newInits = np.array(powerLawFits).transpose()
-    shapeObject.fitTimeCorrelations(whichZero, modeMax, inits=newInits, mode = 'singleExp')
-
-    shapeObject.figParamsSingle(whereToSaveSingle, qArray, flockSpeed)
-    shapeObject.figAutoCorrelations(whereToSaveSingle, qArray, particularQs = [])
-
-    analysisDict = shapeObject.prepareAnalysisDict()
-    np.save(f'{whereToSaveSingle}analysis.npy', analysisDict)
-    print(f"Saved analysis data to {whereToSaveSingle}.")
-
-particular ={'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 12, 'Version': 0}
+particular ={'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 13, 'Version': 0}
 doForAll = True # Set to False to only do the particular one
 
 # df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/topological.csv"), sep=';')
@@ -119,5 +130,9 @@ for ind, row in df.iterrows():
     # gsd = 0.01 # Default GSD, can be changed later if needed
     rotationIndicator = row['CounterClockwise']
     isClockwise = not(rotationIndicator == 1) # 1 means counter-clockwise, 0 means clockwise
+    deleteAnalysisFolder(eventX)
     shapeObject, whereToSave = getShapeObject(eventX, gsd, isClockwise)
-    doAllAnalysis(shapeObject, whereToSave)
+    done = doAllAnalysis(shapeObject, whereToSave)
+    if done == 1:
+        doFit(shapeObject, whereToSave, mode = 'singleExp')
+        doFit(shapeObject, whereToSave, mode = 'doubleExp')
