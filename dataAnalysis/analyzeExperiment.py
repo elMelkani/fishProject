@@ -54,7 +54,8 @@ def doAllAnalysis(shapeObject, whereToSave):
     shapeObject.meanShapeAnalysis(whereToSave)
     shapeObject.figPower(whereToSave, qArray)
     ppQs = np.arange(2, 30 + 1, 1) #in intervals of 10
-    shapeObject.figDispersion(whereToSave, qArray, particularQs = [])
+    shapeObject.figDispersion(whereToSave, qArray, normalizeBy = 'area', particularQs = [])
+    shapeObject.figDispersion(whereToSave, qArray, normalizeBy = 'max', particularQs = [])
 
     powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
     newInits = np.array(powerLawFits).transpose()
@@ -85,6 +86,14 @@ def doAllAnalysisSingle(shapeObject, whereToSave):
     shapeObject.fitTimeCorrelations(whichZero, modeMax, inits=None, mode = 'singleExp')
     shapeObject.prepareForPlot()
 
+    fitModeMin, fitModeMax = 5, 30
+    fitPowers = [None, None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+    shapeObject.fitParamsSingle(fitModeMin, fitModeMax, fitPowers)
+
+    powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
+    newInits = np.array(powerLawFits).transpose()
+    shapeObject.fitTimeCorrelations(whichZero, modeMax, inits=newInits, mode = 'singleExp')
+
     shapeObject.figParamsSingle(whereToSaveSingle, qArray, flockSpeed)
     shapeObject.figAutoCorrelations(whereToSaveSingle, qArray, particularQs = [])
 
@@ -95,7 +104,7 @@ def doAllAnalysisSingle(shapeObject, whereToSave):
 particular ={'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 12, 'Version': 0}
 doForAll = True # Set to False to only do the particular one
 
-df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/topological.csv"), sep=';')
+# df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/topological.csv"), sep=';')
 df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
 for ind, row in df.iterrows():
     if not doForAll:
@@ -106,8 +115,8 @@ for ind, row in df.iterrows():
         print(f"No contours, we got {row['Contours']}")
         continue
     eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
-    # gsd = row['GSD'] # gsd = 0.01m per pixel
-    gsd = 0.01 # Default GSD, can be changed later if needed
+    gsd = row['GSD'] # gsd = 0.01m per pixel
+    # gsd = 0.01 # Default GSD, can be changed later if needed
     rotationIndicator = row['CounterClockwise']
     isClockwise = not(rotationIndicator == 1) # 1 means counter-clockwise, 0 means clockwise
     shapeObject, whereToSave = getShapeObject(eventX, gsd, isClockwise)

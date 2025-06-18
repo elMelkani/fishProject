@@ -47,6 +47,7 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryD
     N = positions.shape[0]
     cellSize = ra
     cell_list, cell_counts, n_cells_x, n_cells_y = build_cell_list(positions, Lx, Ly, cellSize)
+    thresh = 2*ra
 
     # neighbours = List()
     # pointers = List()
@@ -66,7 +67,7 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryD
                 rep = np.zeros((1, 2), dtype=np.float32)
                 repulsedFlag = False
                 gotSomething = False
-
+                
                 if boundaryDynamics: # if interacting with x axis
                     dvec = np.array([0, -pos[1]], dtype=np.float32) # points towards the projection on x axis
                     dist2 = dvec[0]**2 + dvec[1]**2
@@ -74,8 +75,8 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryD
                     if yDis < 2*rr:
                         rep = rep + 2*np.array([1, 1], dtype=np.float32) #point along x axis
                         repulsedFlag = True
-                    elif yDis < 10:
-                        ori = ori + np.array([10-yDis, 0], dtype=np.float32) + np.array([0, -0.5*yDis], dtype=np.float32) #point along x axis #point along x axis
+                    elif yDis < thresh:
+                        ori = ori + np.array([thresh - yDis, 0], dtype=np.float32) + np.array([0, -0.5*yDis], dtype=np.float32) #point along x axis #point along x axis
                         gotSomething = True
 
                 # now go over nbrs

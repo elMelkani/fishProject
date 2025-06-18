@@ -21,22 +21,6 @@ def timeCorrelation(x):
     normalizer = np.linspace(n, 1, num=n, endpoint=True) # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
     return correlation[n-1:]/normalizer #Returns only non-negative lags.
 
-# def unnormalizedTimeCorrelation(x):
-#     """
-#     Compute the time-correlation array <x*(t)x(t+T)> for a time series x.
-#     Uses scipy's correlation which does not divide by number of pairs used for correlation to normalize.
-
-#     Parameters:
-#         x (numpy.ndarray): The input time series.
-
-#     Returns:
-#         numpy.ndarray: The time-correlation array as a function of lag T.
-#     """
-#     n = len(x)
-#     x = x - np.mean(x)       # Demean the time series
-#     correlation = correlate(x, x, mode = 'full', method = 'fft')
-#     return correlation[n-1:]
-
 def dispersionCalculation(corrs, samplingRate = 1, normalizeBy = None, fractionToTake = 1):
     """
     Sampling rate is 1 for simulations and 60 (60 frames per second) for videos.

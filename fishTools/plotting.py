@@ -5,7 +5,7 @@ import numpy as np
 import math
 import seaborn as sns
 
-def giveSecondAxis(ax, scalingFactor, xlabel=None, logScale=False):
+def giveSecondAxis(ax, scalingFactor, xlabel = None, logScale = False):
     ax2 = ax.twiny()
     ax2.set_xlim(ax.get_xlim())
     if logScale:
@@ -15,10 +15,11 @@ def giveSecondAxis(ax, scalingFactor, xlabel=None, logScale=False):
     # Define custom tick positions manually (within log space)
     ticks = ax.get_xticks()
     ticks = ticks[(ticks > x_min) & (ticks < x_max)]  # exclude boundaries
+    if len(ticks) > 0:
+        ticks = ticks[ticks != max(ticks)] # Remove the maximum element in ticks
 
-    # Add custom tick (if in range)
     custom_tick = 4 * np.pi/scalingFactor #2 pi divided by a 50 cm fish
-    if x_min < custom_tick < x_max:
+    if x_min < custom_tick < x_max:     # Add custom tick (if in range)
         ticks = np.append(ticks, custom_tick)
     ticks = np.unique(np.sort(ticks))
     ax2.set_xticks(ticks)
@@ -45,22 +46,22 @@ def plotParams(axes, qRange, fitParams, logLog = False, **kwargs):
         axes for further manipulation
     """
     parameterNames = [r"$R_1$", r"$R_2$", r"I", r"$\omega_1$", r"$\lambda_1$", r"$\omega_2$", r"$\lambda_2$"]
-    colors = ['b', 'r', 'y']
+    # colors = ['b', 'r', 'y']
 
     ax = axes.flat[0]
-    lR1 = ax.scatter(qRange, fitParams[:,0], color=colors[0], label=parameterNames[0])
-    lR2 = ax.scatter(qRange, fitParams[:,1], color=colors[1], label=parameterNames[1])
-    lI = ax.scatter(qRange, fitParams[:,2], color=colors[2], label=parameterNames[2])
+    ax.scatter(qRange, fitParams[:,0], label=parameterNames[0])
+    ax.scatter(qRange, fitParams[:,1], label=parameterNames[1])
+    ax.scatter(qRange, fitParams[:,2], label=parameterNames[2])
     ax.legend(scatterpoints=1, loc='upper right')
 
     ax = axes.flat[1]
-    lom1 = ax.scatter(qRange, fitParams[:,3], color=colors[0], label=parameterNames[3])
-    lom2 = ax.scatter(qRange, fitParams[:,5], color=colors[1], label=parameterNames[5])
+    ax.scatter(qRange, fitParams[:,3], label=parameterNames[3])
+    ax.scatter(qRange, fitParams[:,5], label=parameterNames[5])
     ax.legend(scatterpoints=1, loc='upper left')
 
     ax = axes.flat[2]
-    llam1 = ax.scatter(qRange, fitParams[:,4], color=colors[0], label=parameterNames[4])
-    llam2 = ax.scatter(qRange, fitParams[:,6], color=colors[1], label=parameterNames[6])
+    ax.scatter(qRange, fitParams[:,4], label=parameterNames[4])
+    ax.scatter(qRange, fitParams[:,6], label=parameterNames[6])
     ax.legend(scatterpoints=1, loc='upper left')
 
     for k, val in kwargs.items():

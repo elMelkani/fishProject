@@ -44,7 +44,7 @@ packing = 1.2
 # Lx = 50*2
 # Ly = 8*N*packing/Lx
 
-N, iterations = 1000, 20000 #use N 4500
+N, iterations = 2000, 20000 #use N 4500
 Lx = 40*2
 Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
@@ -55,9 +55,9 @@ params = {
     "ra": 7.5, # 7 radius of attraction zone
     "dt": 1.0,
     "v0": 0.1, # 25 should always be smaller than rr/dt
-    "sigma": 0.05, #strength of noise
-    "alpha": np.pi*250/180, #field of perception
-    "omega": np.pi*20/180, #max turning speed in radians per unit time
+    "sigma": 0.01, #strength of noise
+    "alpha": np.pi*270/180, #field of perception
+    "omega": np.pi*5/180, #max turning speed in radians per unit time
     "Lx": Lx, #
     "Ly": Ly,
     "N": N,
@@ -76,7 +76,7 @@ fig, ax= plt.subplots(layout="constrained", figsize = (10, 10*Ly/Lx))
 ax.set_xlim([0, Lx])
 ax.set_ylim([0, Ly])
 if boundaryDynamics:
-    ax.axhline(y = 10, color='k', linestyle='--')
+    ax.axhline(y = 2*params['ra'], color='k', linestyle='--')
 plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
 plt.gca().set_aspect('equal')
 

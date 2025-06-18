@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+from matplotlib import lines
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
@@ -8,7 +9,7 @@ import plotly.graph_objects as go
 
 import init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation
-from fishTools.fitting import getFit, processParameters, fitPowerLaw
+from fishTools.fitting import getFit, processParameters, fitPowerLaw, fitPowerLawLinear
 from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis
 from simulations.fishSimulateFunctions import shapePercentageOrderParameter
 
@@ -139,7 +140,8 @@ class shapeAnalysis:
             rRaw[i] =  np.interp(angleArray, thetas, rs, period=2*np.pi) #interpolate r(theta) to a array of angles of #interpolationPoints values
             if signalProcess:
                 rFiltered[i] = signal.filtfilt(b, a, rRaw[i], axis=0)
-        meanShape = np.mean(rRaw, axis=0) #this mean is over time. rRaw has shape (iterations, 1000)
+        self.rRaw = rRaw
+        meanShape = np.mean(rRaw, axis=0) #this mean is over time. rRaw has shape (iterations, 1000).
         meanRadius = np.mean(meanShape) #this mean is over angles
         print(f"Mean radius is {meanRadius:.2f}")
         hQs = fft.rfft(rRaw - meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
@@ -205,7 +207,7 @@ class shapeAnalysis:
         )
         fig.write_html(rf'{path}allRs.html')
 
-    def computeCorrelations(self, modeMax):
+    def computeCorrelations(self, modeMax): #TODO: initialize as np array and fill it in a loop
         correlations = []
         for i in range(modeMax):
             if not self.isClockwise: #counterclockwise flock or a simulation
@@ -261,6 +263,19 @@ class shapeAnalysis:
                 fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower=True)
             else:
                 fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+        print(f"Optimal fitting powers for double exponential fit: {optimalFitPowers}")
+        self.fitParamsPowerLawCoefs = fittingCoefs
+        self.fitParamsPowers = optimalFitPowers
+        return fittingCoefs
+
+    def fitParamsSingle(self, fitModeMin, fitModeMax, fitPowers):
+        qFitArray = np.arange(fitModeMin, fitModeMax, dtype=float)
+        fittingCoefs = np.zeros(3)
+        optimalFitPowers = np.zeros(3)
+        fittingCoefs[0], optimalFitPowers[0] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,0], fitPowers[0], coefPositive = True)
+        fittingCoefs[0], optimalFitPowers[0] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,1], fitPowers[1], coefPositive = True)
+        fittingCoefs[2], optimalFitPowers[2] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,2], fitPowers[2], coefPositive = True)
+        print(f"Optimal fitting powers for single exponential fit: {optimalFitPowers}")
         self.fitParamsPowerLawCoefs = fittingCoefs
         self.fitParamsPowers = optimalFitPowers
         return fittingCoefs
@@ -308,7 +323,7 @@ class shapeAnalysis:
         if self.GSD == 1:
             self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$]"
         else:  
-            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f} = {self.meanRadius * self.GSD:.2f} m$]"
+            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius * self.GSD:.2f}$ m, $T = {int(self.tSequence[-1])}$ s]"
 
     def figAutoCorrelations(self, path, qArray, particularQs = []): 
         counter, until = 0, 0 #tracking for loop
@@ -355,7 +370,8 @@ class shapeAnalysis:
 
     def figPower(self, path, qArray):
         amps = self.correlations[2:,0].real #it is already real but added for safety.
-        coef, power = fitPowerLaw(qArray, amps)
+        # coef, power = fitPowerLaw(qArray, amps)
+        # coef, power = fitPowerLawLinear(qArray, amps, coefPositive = False)
 
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         # Other alternative is 
@@ -363,7 +379,12 @@ class shapeAnalysis:
         # plt.suptitle(f"Power function {latex_expr} where <R> = {self.meanRadius:.2f}")
         plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau${self.characteristicString}")
         plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev")
-        plt.loglog(qArray, coef * qArray**(power), label = rf"{coef:.2e}$q^{{{power:.2f}}}$")
+        coef1, power1 = fitPowerLawLinear(qArray[5:30], amps[5:30])
+        plt.loglog(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
+        coef2, power2 = fitPowerLaw(qArray[30:], amps[30:])
+        ax.plot(qArray, coef2 * qArray**(power2), label = rf"{coef2:.2e}$q^{{{power2:.2f}}}$", linestyle='--', color='g')
+
+        # plt.loglog(qArray, coef * qArray**(power), label = rf"{coef:.2e}$q^{{{power:.2f}}}$")
         plt.legend()
         devs = abs(self.correlationDeviations[2:,0]) #always skip 0 and 1 mode for plotting
         plt.fill_between(qArray, amps - devs, amps + devs, color="b", alpha=0.1)
@@ -377,14 +398,22 @@ class shapeAnalysis:
         plt.savefig(rf'{path}power')
         plt.close()
 
-    def figDispersion(self, path, qArray, particularQs = []):
+    def figDispersion(self, path, qArray, normalizeBy = 'area', particularQs = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
-        dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
-        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = "area", fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
+        if normalizeBy == 'area':
+            dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
+        elif normalizeBy == 'max':
+            dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\max_\omega \langle|h(q,\omega)|^2\rangle}$"
+        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
+        if self.dt > 0.5: #if dt is larger than 0.5 seconds, we assume it is a simulation and not an experiment
+            yLabel = r"Frequency $\omega$ (iteration inverse)"
+        else:
+            yLabel = r"Frequency $\omega$ (Hz)"
         plotOptions = {
             'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
             'xlabel': "Mode number $n$",
-            'ylabel': r"Frequency $\omega$ (iteration/second inverse)"}
+            'ylabel': yLabel
+        }
 
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)
@@ -392,7 +421,7 @@ class shapeAnalysis:
             scalingFactor = 1/(self.meanRadius * self.GSD)
             giveSecondAxis(ax, scalingFactor, xlabel = r"$q = \frac{n}{\langle r_0 \rangle} (m^{-1})$")
 
-        plt.savefig(rf'{path}dispersion')
+        plt.savefig(rf'{path}dispersion_{normalizeBy}')
         plt.close()
 
         for q in particularQs:
@@ -423,7 +452,7 @@ class shapeAnalysis:
                 axisInd = 1
             elif i ==4 or i==6:
                 axisInd = 2
-            axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$')
+            axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$', linestyle='--')
 
         allValues = np.concatenate((complexExpFit[2:,0], complexExpFit[2:,1], complexExpFit[2:,2]), axis=0) #Concatenate all y axis values
         minAbs = np.min(np.abs(allValues))
@@ -435,7 +464,7 @@ class shapeAnalysis:
         else:
             multiplier = flockSpeed #no corrections for simulation.
 
-        axs[1].plot(qArray, qArray*multiplier, "--", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$") #flock speed in m/s
+        axs[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$", color='magenta') #flock speed in m/s
         for i in range(3):
             axs[i].legend()
             if not self.GSD == 1:
