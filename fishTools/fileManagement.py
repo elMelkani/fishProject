@@ -25,8 +25,8 @@ def createFolder(path:str) -> None:
         pass
     return
 
-def writeRowsToCSV(filePath:str, rows) -> None:
-    with open(filePath, 'w') as f:
+def writeRowsToCSV(filePath:str, rows, writeMode = 'w') -> None:
+    with open(filePath, writeMode) as f:
         w = csv.writer(f)
         for row in rows:
             w.writerow(row)

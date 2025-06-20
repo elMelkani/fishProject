@@ -5,13 +5,10 @@ import pickle
 import numpy as np
 import matplotlib.pyplot as plt
 
-from tqdm import tqdm
-
+import init_phycalc
 from analysisClass import shapeAnalysis
 from fishSimulateFunctions import getOrderParameters, makerOrderParameterPlot
-
-import init_phycalc
-from fishTools.fileManagement import REPO_PATH, loadDictFromCSV
+from fishTools.fileManagement import REPO_PATH, loadDictFromCSV, writeRowsToCSV, createFolder
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
@@ -23,28 +20,34 @@ def makeOrderPlot(path, fig, endIter):
     ax.axhline(shapeFractionThreshold, color=colors[2], linestyle='--')
     ax.axvline(endIter, color='black', linestyle=':')
     ax.axvline(startClip, color='black', linestyle=':')
-
     fig.savefig(rf'{path}order.png',dpi = 500, bbox_inches="tight")
     return 1
 
 ####CHANGE THESE:
 newF = 'may14'
 seeds = range(12) # 0 to 11
+# seeds = [0]
 
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
 
+mode = 'singleExp'
+if mode == 'doubleExp':
+    whichZero = 6
+    fitModeMin, fitModeMax = 10, 130
+    fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+elif mode == 'singleExp':
+    whichZero = 4
+    fitModeMin, fitModeMax = 5, 130
+    fitPowers = [None, None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 modeMin, modeMax = 2, 250
-qArray = np.arange(modeMin, modeMax, dtype=float)
-whichZero = 6
-fitModeMin, fitModeMax = 8, 130
-fitPowers = [-4, -2, 0, 1, 2, 1, 2] #guesses for the powers for the power law of each fitting parameter
 
 polarizationThreshold = 0.35
 millingThreshold = 0.35
 shapeFractionThreshold = 0.95
 
 loadParams = True
+writeRowsToCSV(f"{runFolder}analyses.csv", [["seed", "startIter", "endIter", "goodness"]], writeMode='a')
 if loadParams:
     params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 else:
@@ -104,31 +107,40 @@ for seed in seeds:
         print(f"End iterations at {finalIter} for seed {seed} when polarization is {polarizations[finalIter]:.2f}, milling is {millings[finalIter]:.2f}, and shape fraction is {shapePercentages[finalIter]:.2f}.")
         fig = makerOrderParameterPlot(polarizations, millings, shapePercentages)
         makeOrderPlot(path, fig, finalIter)
+        writeRowsToCSV(f"{runFolder}analyses.csv", [[seed, startClip, finalIter, 1]], writeMode = 'a')
 
         shapes = np.array(shapes[startClip:finalIter])
 
         shapeObject = shapeAnalysis(shapes = shapes, dt = 1) #the effective iterations will be deduced from the shape data
         shapeObject.isClockwise = False #set to False as a hack to get the right sign for the correlation coefficients
+        shapeObject.prepareForPlot()
         shapeObject.computeCorrelations(modeMax)
-
-    flockSpeed = float(params['v0'])/shapeObject.meanRadius
+    
     print(f"With mean radius of {shapeObject.meanRadius:.2f}, we can calculate up to {int(np.pi*shapeObject.meanRadius)} modes")
+    shapeObject.figRawShapes(path)
+    shapeObject.figMeanShape(path)
+    shapeObject.figPower(path)
+    shapeObject.figDispersion(path, normalizeBy = 'area', particularQs = [])
+    shapeObject.figDispersion(path, normalizeBy = 'max', particularQs = np.arange(2, fitModeMax, 3))
+    
+    print('Figures saved, now fitting correlations...')
+    path = os.path.join(path, f"{mode}/")
+    createFolder(path)
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits=None, mode = mode)
 
-    shapeObject.analyzeCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits = None ) 
-
-    powerLawFits = [coef*(np.arange(1, modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
+    powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
     newInits = np.array(powerLawFits).transpose()
-    shapeObject.analyzeCorrelations(modeMax, whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits )  #use better initial conditions
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode)
 
-    shapeObject.meanShapeAnalysis(path)
-    shapeObject.figPower(path, qArray)
-    shapeObject.figParams(path, qArray, flockSpeed, zoom = False)
-    shapeObject.figParams(path, qArray, flockSpeed, zoom = True)
-    shapeObject.figDispersion(path, qArray, particularQs = np.arange(2, fitModeMax, 3))
-    shapeObject.figAutoCorrelations(path, qArray, particularQs = [])
+    if mode == 'doubleExp':
+        shapeObject.figParams(path, float(params['v0']), zoom = False)
+        shapeObject.figParams(path, float(params['v0']), zoom = True)
+    elif mode == 'singleExp':
+        shapeObject.figParamsSingle(path, float(params['v0']))
+
+    shapeObject.figAutoCorrelations(path, particularQs = [])
     print(f"Done making plots for {path}")
 
     analysisDict = shapeObject.prepareAnalysisDict()
-
     np.save(f'{path}zero{whichZero}_analysis.npy', analysisDict)
     print(f"Saved analysis data to {path}.")

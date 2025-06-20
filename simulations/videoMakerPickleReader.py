@@ -2,11 +2,20 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
+import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 import pickle
+import os
 import seaborn as sns
-from computeFish import normalizeAngle
+import pandas as pd
+import matplotlib.colors as mcolors
+from tqdm import tqdm
+
+import init_phycalc
+from fishSimulateFunctions import normalizeAngle, getOrderParameters, shapePercentageOrderParameter
+from fishTools.fileManagement import REPO_PATH, loadDictFromCSV
+matplotlib.use('Agg')  # non-interactive backend
 
 cmap=sns.color_palette("icefire", as_cmap=True)
 def circular_colormap(value):
@@ -14,101 +23,150 @@ def circular_colormap(value):
     normalized_value = (value + 2 * np.pi) % (2 * np.pi) / (2 * np.pi)
     return cmap(normalized_value)
 
-def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True):
-    L = params["L"]
-    v0 = params["v0"]
+def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showInteractionZones = True):
+    L = float(params['L'])
+    N = int(params["N"])
+
+    v0 = float(params['v0'])
+    ro = float(params['ro'])
+    rr = float(params['rr'])
+    ra = float(params['ra'])
+    sigma = float(params['sigma'])
+    omega = float(params['omega'])
+    alpha = float(params['alpha'])
 
     fig, ax = plt.subplots(constrained_layout=True, figsize=(10, 10))
     ax.set_xlim([0, L])
     ax.set_ylim([0, L])
-    ax.set_title(f"N={N}, $\\Delta r_o=${params['ro'] - params['rr']:.1f}, $\\Delta r_a=${params['ra']-params['ro']:.2f}, $\\sigma=${params['sigma']:.2f}, $\\omega=${params['omega']*180/np.pi:.1f}, $\\alpha=${params['alpha']*180/np.pi:.1f}")
+    plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
+    ax.set_title(f"N={N}, $v_0=${v0:.2f}, $\\Delta r_o=${ro - rr:.1f}, $\\Delta r_a=${ra - ro:.2f}, $\\sigma=${sigma:.2f}, $\\omega=${omega*180/np.pi:.1f}, $\\alpha=${alpha*180/np.pi:.1f}")
+    # ax.set_title(f"N={N}, $\\Delta r_o=${params['ro'] - params['rr']:.1f}, $\\Delta r_a=${params['ra']-params['ro']:.2f}, $\\sigma=${params['sigma']:.2f}, $\\omega=${params['omega']*180/np.pi:.1f}, $\\alpha=${params['alpha']*180/np.pi:.1f}")
 
+    # SET UP OBJECTS TO ANIMATE
     time_text = ax.text(0.02, 0.95, '', transform = ax.transAxes)
 
     if showShapes:
         plotShape, = ax.plot([], [], 'r-', lw=2)
     if fishObject == "quiver":
-        qv = ax.quiver(poss[0,:,0], poss[0,:,1], np.cos(orients[0,:]), np.sin(orients[0,:]), normalizeAngle(orients[0,:]), clim=[-np.pi, np.pi], cmap=sns.color_palette("icefire", as_cmap=True))
+        qv = ax.quiver(poss[startIter,:,0], poss[startIter,:,1], np.cos(orients[startIter,:]), np.sin(orients[startIter,:]), normalizeAngle(orients[startIter,:]), clim=[-np.pi, np.pi], cmap=sns.color_palette("icefire", as_cmap=True))
     elif fishObject == "rings":
         rr = params['rr']
         circAll=[]
         for j in range(N):
-            circ = plt.Circle((poss[0,j,0],poss[0,j,1]), rr/2, edgecolor=circular_colormap(normalizeAngle(orients[0,j])), linewidth=2, linestyle = 'solid', alpha=1, fill=False)
+            circ = plt.Circle((poss[startIter,j,0],poss[startIter,j,1]), rr/2, edgecolor = cmap(normalizeAngle(orients[0,j])), linewidth=2, linestyle = 'solid', alpha=1, fill=False)
             circAll.append(ax.add_artist(circ))
+    if showInteractionZones:
+        N2 = 1
+        circAtt = []
+        circOri = []
+        for i in range(N2):
+            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ra, facecolor=mcolors.to_rgba('green', alpha=0.2), edgecolor=mcolors.to_rgba('green', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
+            circAtt.append(ax.add_patch(circ))
+            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ro, facecolor=mcolors.to_rgba('blue', alpha=0.2), edgecolor=mcolors.to_rgba('blue', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
+            circOri.append(ax.add_artist(circ))
 
     def init():
         pass
 
     def animate(i):
-        print(i)
+        # if i % 10 == 0:  # Print every 10th iteration
+            # print(i)
         animationTuple = ()
-        cos, sin= np.cos(orients[i]), np.sin(orients[i])
+        orient = orients[startIter + i]
+        pos = poss[startIter + i]  # Use the positions from the current iteration
+        shape = shapes[startIter + i]
+        cos, sin= np.cos(orient), np.sin(orient)
 
         if kinematicInfo:
-            comXMove = v0*np.sum(cos)/N
-            comYMove = v0*np.sum(sin)/N
-            angU = np.sum(cos*(poss[i,:,1]-L/2) - sin*(poss[i,:,0]-L/2))/N
-            time_text.set_text(f"Iter: {i}, Pol: {comXMove/v0:.2f}x+{comYMove/v0:.2f}y, Ang. vel.: {angU/v0:.2f}")
+            if startIter + i > startNow and startIter + i < endNow:
+                recording = '|R'
+            else:
+                recording = '|'
+            time_text.set_text(f"Iter: {i}, Pol: {polarizations[i]:.2f}, Mil.: {millings[i]:.2f}, Shape %: {shapePercentages[i]:.2f}{recording}")
         else:
             time_text.set_text(f"Iter: {i}")
         animationTuple = animationTuple + (time_text,)
 
         if showShapes:
-            shape = shapes[i]
+            _, indexMax = shapePercentageOrderParameter(shape)
+            if indexMax is not None: # multiple shapes
+                shape = shape.geoms[indexMax]
             shape_x, shape_y = shape.exterior.coords.xy
             plotShape.set_data(shape_x, shape_y)
             animationTuple = animationTuple + (plotShape,)
-
+        
         if fishObject == "quiver":
-            qv.set_offsets(poss[i])
-            qv.set_UVC(cos, sin, normalizeAngle(orients[i]))
+            qv.set_offsets(pos)
+            qv.set_UVC(cos, sin, normalizeAngle(orient))
             animationTuple = animationTuple + (qv,)
         elif fishObject == "rings":
             for j in range(N):
-                circAll[j].set_edgecolor(circular_colormap(normalizeAngle(orients[i,j])))
-                circAll[j].center = poss[i,j,0], poss[i,j,1]
+                circAll[j].set_edgecolor(cmap(normalizeAngle(orient[j])))
+                circAll[j].center = pos[j,0], pos[j,1]
             animationTuple = animationTuple + tuple(circAll)
+        
+        if showInteractionZones:
+            for j in range(N2):
+                circOri[j].center = pos[j,0], pos[j,1]
+                circAtt[j].center = pos[j,0], pos[j,1]
+            animationTuple += tuple(circOri + circAtt)
 
         return animationTuple
-
-    plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
-    anim = FuncAnimation(fig, animate, np.arange(1, videoIters), interval = 0.5, blit = True)
-    #plt.show()
+    iterator = tqdm(np.arange(startIter, endIter - startIter, plotEvery), ascii=True)
+    anim = FuncAnimation(fig, animate, iterator, interval = 0.5, blit = True)
 
     if fishObject is None:
         label = "none"
     else:
         label = fishObject
-    anim.save(f"../saves/{folder}{filename}_{label}_contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 100) # 30 frames per second and dpi = 300 is nice
+    anim.save(f"{path}{label}_contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 100, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) 
+    # 30 frames per second and dpi = 300 is nice
     return 0
 
-iters = 10000
-N = 18000
-seed = 21
-folder = 'ro9_ra0.03_noisy'
+newF = 'may14'
+seeds = range(12) # 0 to 11
+seeds = [2,3,4,5,6,7,8,9,10,11] # 2 to 11
 
-filename = f"Iters{iters}_N{N}_Seed{seed}"
-folder = ''
-videoIters = iters
+runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
+fileNamePrefix = ""
 
-with open(f"../saves/{folder}Params_{filename}.pkl", 'rb') as file:
-    params = pickle.load(file)
+startIter = 0
+endIter = 50000
+plotEvery = 10 #plot every nth iteration
 
-poss= []
-orients = []
-shapes = []
-with open(f"../saves/{folder}{filename}.pkl", "rb") as f:
-    try:
-        while True:
-            # Load each object until EOFError is raised
-            position, orient, shape = pickle.load(f)
-            poss.append(position)
-            orients.append(orient)
-            shapes.append(shape)
-    except EOFError:
-        pass
-print("Done reading file")
-poss = np.array(poss)
-orients = np.array(orients)
+params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
+df = pd.read_csv(f'{runFolder}analyses.csv', sep=',')
+# if __name__ == '__main__':
+for ind, row in df.iterrows():
+    seed = int(row['seed'])
+    if seed not in seeds:
+        continue
+    startNow = int(row['startIter'])
+    endNow = int(row['endIter'])
+    path = f"{runFolder}run{seed}/{fileNamePrefix}"
+    poss= []
+    orients = []
+    shapes = []
+    counter = 0
+    print(f"Reading file for seed {seed} from {path}{seed}.pkl")
+    with open(f"{path}{seed}.pkl", "rb") as f:
+        try:
+            while True:
+                position, orient, shape = pickle.load(f)
+                poss.append(position)
+                orients.append(orient)
+                shapes.append(shape)
+                counter += 1
+                if counter > endIter:
+                    break
+        except EOFError:
+            pass
+    print("Done reading file")
+    poss = np.array(poss)
+    orients = np.array(orients)
+    shapes = np.array(shapes)
+    endIter = min(endIter, poss.shape[0])  # Ensure we don't exceed the number of iterations available
 
-makeVideo(fishObject = "rings", kinematicInfo = False, showShapes = True)
+    polarizations, millings, shapePercentages = getOrderParameters(poss, orients, shapes)
+
+    makeVideo(fishObject = "quiver", kinematicInfo = True, showShapes = True, showInteractionZones = True)

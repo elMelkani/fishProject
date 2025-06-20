@@ -1,6 +1,5 @@
 from itertools import product
 import numpy as np
-import matplotlib.pyplot as plt
 from scipy.interpolate import RegularGridInterpolator
 
 from fishTools.handler import VideoHandler
@@ -85,21 +84,6 @@ def getDictofInfos(df, categoryDict, queries, whichFit = 'double'):
         for query in queries:
             infoDict[query].append(analysisDict[query])
     return infoDict
-
-def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-"):
-    usedLabels = set()
-    colorCounter = 0
-    for i, label in enumerate(labels):
-        if label not in usedLabels:
-            colorCounter += 1
-            usedLabels.add(label)
-            plotLabel = label
-        else:
-            plotLabel = None  # no label
-        if plotKind == 'plot':
-            ax.plot(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle) 
-        elif plotKind == 'scatter':
-            ax.scatter(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle)
             
 def timeCorrelationInterpolator(correlations, tSequence, radiusInMeters):
     modeMax = correlations.shape[0]
@@ -126,6 +110,3 @@ allProducts = [
     for y, m, d in product(years, months, days)
 ]
 combinations = [x for x in allProducts if isValidCombination(x)]
-
-colors = plt.cm.tab10.colors
-colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']

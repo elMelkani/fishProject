@@ -192,7 +192,7 @@ def plotDispersionPhysical(ax, dispersion, frequenciesSorted, waveNumbers = None
             ax.set_title(val)
     return ax, im
 
-def getRelevantRange(slice, epsilon = 0.005):
+def getRelevantRange(slice, epsilon = 0.001):
     tMax = len(slice) #ie the total number of iterations
     peakCenter = np.argmax(slice)
     peak = slice[peakCenter]
@@ -207,9 +207,9 @@ def getRelevantRange(slice, epsilon = 0.005):
     end = tMax - i
     return start, end
 
-def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, plotstyle = 'k-', **kwargs):
+def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, plotstyle = 'k-', epsilon = 0.001, **kwargs):
     ax.plot(frequenciesSorted, dispersionSlice, plotstyle, label=label)
-    start, end = getRelevantRange(dispersionSlice)
+    start, end = getRelevantRange(dispersionSlice, epsilon)
     ax.set_xlim(frequenciesSorted[start], frequenciesSorted[end-1])
     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
     ax.minorticks_on()
@@ -221,3 +221,23 @@ def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, pl
         if k == "title":
             ax.set_title(val)
     return ax
+
+#TODO: get list of maxes from dispersion calculations
+
+def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-", alpha = 1.0):
+    usedLabels = set()
+    colorCounter = 0
+    for i, label in enumerate(labels):
+        if label not in usedLabels:
+            colorCounter += 1
+            usedLabels.add(label)
+            plotLabel = label
+        else:
+            plotLabel = None  # no label
+        if plotKind == 'plot':
+            ax.plot(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha) 
+        elif plotKind == 'scatter':
+            ax.scatter(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha)
+
+# colors = plt.cm.tab10.colors
+colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']

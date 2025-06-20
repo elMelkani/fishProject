@@ -4,12 +4,21 @@ import os
 import numpy as np
 from shapely.geometry import Polygon
 import pandas as pd
-import shutil # for delet
+import matplotlib.pyplot as plt
+# import shutil # for delet
 
 import init_phycalc
 from simulations.analysisClass import shapeAnalysis
 from fishTools.fileManagement import SHARED_PATH, createFolder
 from fishTools.handler import VideoHandler
+
+plt.rcParams['savefig.dpi'] = 300  #500 is nice
+plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
+
+def figureSaver(fig, axes, name):
+    fig, ax = shapeObject.figPower()
+    fig.savefig(name)
+    plt.close(fig)
 
 def getModeMax(radius, gsd):
     physicalRadius = radius * gsd
@@ -75,7 +84,10 @@ def doAllAnalysis(shapeObject, whereToSave):
 
     shapeObject.figRawShapes(whereToSave)
     shapeObject.figMeanShape(whereToSave)
-    shapeObject.figPower(whereToSave)
+    # fig, ax = shapeObject.figPower()
+    # fig.savefig(rf'{whereToSave}power')
+    # plt.close(fig)
+    figureSaver(shapeObject.figPower(), rf'{whereToSave}power')
     ppQs = np.arange(2, 30 + 1, 1) #in intervals of 10
     shapeObject.figDispersion(whereToSave, normalizeBy = 'area', particularQs = [])
     shapeObject.figDispersion(whereToSave, normalizeBy = 'max', particularQs = [])
@@ -105,15 +117,17 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
         shapeObject.figParams(whereToSave, flockSpeed, zoom = True)
         
     elif mode == 'singleExp':
-        shapeObject.figParamsSingle(whereToSave, flockSpeed)
+        fig, ax = shapeObject.figParamsSingle(flockSpeed)
+        fig.savefig(rf'{whereToSave}paramsSingle')
+        plt.close(fig)
 
     shapeObject.figAutoCorrelations(whereToSave, particularQs = [])
     analysisDict = shapeObject.prepareAnalysisDict()
     np.save(f'{whereToSave}analysis.npy', analysisDict)
     print(f"Saved analysis data to {whereToSave}.")
 
-particular ={'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 13, 'Version': 0}
-doForAll = True # Set to False to only do the particular one
+particular = {'Year': 2024, 'Month': "March", 'Day': 1, 'Number': 55, 'Version': 1}
+doForAll = False # Set to False to only do the particular one
 
 # df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/topological.csv"), sep=';')
 df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
@@ -130,7 +144,7 @@ for ind, row in df.iterrows():
     # gsd = 0.01 # Default GSD, can be changed later if needed
     rotationIndicator = row['CounterClockwise']
     isClockwise = not(rotationIndicator == 1) # 1 means counter-clockwise, 0 means clockwise
-    deleteAnalysisFolder(eventX)
+    # deleteAnalysisFolder(eventX)
     shapeObject, whereToSave = getShapeObject(eventX, gsd, isClockwise)
     done = doAllAnalysis(shapeObject, whereToSave)
     if done == 1:

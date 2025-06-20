@@ -15,7 +15,7 @@ from simulations.fishSimulateFunctions import shapePercentageOrderParameter
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
 plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
 plt.ioff() #turn off interactive mode
-figSize = (8.0, 4.5)
+figSize = (9, 5.5)
 figSize2 = (10.5, 6.0) #for plots with 3 columns
 figSizeThreePanel = (18,6) # for plots with 3 columns
 
@@ -96,6 +96,7 @@ class shapeAnalysis:
             self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint=False)
             self.correlations = correlations
             self.correlationDeviations = correlationDeviations
+            self.modeMax = correlations.shape[0]
             print(f"Shape analysis object created with {self.iterations} time points.")
         return
     
@@ -237,7 +238,7 @@ class shapeAnalysis:
 
     def prepareForPlot(self):
         if self.GSD is None:
-            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$]"
+            self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$, $T = {int(self.tSequence[-1])}$ iters]"
         else:  
             self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius * self.GSD:.2f}$ m, $T = {int(self.tSequence[-1])}$ s]"
     
@@ -386,34 +387,29 @@ class shapeAnalysis:
             plt.savefig(f'{path}corr_q{q}')
             plt.close()
 
-    def figPower(self, path):
+    def figPower(self):
         qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
         amps = self.correlations[2:,0].real #it is already real but added for safety.
-        # coef, power = fitPowerLaw(qArray, amps)
-        # coef, power = fitPowerLawLinear(qArray, amps, coefPositive = False)
 
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         # Other alternative is 
         # latex_expr = r"$C_n(0) = \langle \Delta_n(\tau)\Delta^*_n(\tau) \rangle_t$"
         # plt.suptitle(f"Power function {latex_expr} where <R> = {self.meanRadius:.2f}")
         plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau${self.characteristicString}")
-        plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev")
+        plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev", color='black')
         coef1, power1 = fitPowerLawLinear(qArray[5:30], amps[5:30])
         plt.loglog(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
         coef2, power2 = fitPowerLaw(qArray[30:], amps[30:])
         ax.plot(qArray, coef2 * qArray**(power2), label = rf"{coef2:.2e}$q^{{{power2:.2f}}}$", linestyle='--', color='g')
 
-        # plt.loglog(qArray, coef * qArray**(power), label = rf"{coef:.2e}$q^{{{power:.2f}}}$")
         plt.legend()
         devs = abs(self.correlationDeviations[2:,0]) #always skip 0 and 1 mode for plotting
-        plt.fill_between(qArray, amps - devs, amps + devs, color="b", alpha=0.1)
+        plt.fill_between(qArray, amps - devs, amps + devs, color='black', alpha = 0.2)
         plt.ylabel("$C_n(0)$")
         plt.xlabel("Mode number $n$")
 
         self.giveSecondAxisWrapper(ax)
-
-        plt.savefig(rf'{path}power')
-        plt.close()
+        return fig, ax
 
     def figDispersion(self, path, normalizeBy = 'area', particularQs = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
@@ -439,16 +435,44 @@ class shapeAnalysis:
         plt.savefig(rf'{path}dispersion_{normalizeBy}')
         plt.close()
 
-        for q in particularQs:
-            plotOptions = {
-                'title': f"Dispersion slice {dispersionSliceFormula} at mode no. {q}",
-                'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
-                'ylabel': dispersionSliceFormula}
+        # for q in particularQs:
+        #     plotOptions = {
+        #         'title': f"Dispersion slice {dispersionSliceFormula} at mode no. {q}",
+        #         'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
+        #         'ylabel': dispersionSliceFormula}
 
-            fig, ax = plt.subplots(constrained_layout=True, figsize = figSize)
-            ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
-            plt.savefig(rf'{path}_dispersion_q{q}')
-            plt.close()
+        #     fig, ax = plt.subplots(constrained_layout=True, figsize = figSize)
+        #     ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
+        #     plt.savefig(rf'{path}_dispersion_q{q}')
+        #     plt.close()
+        totQs = len(particularQs)
+        if totQs > 0:
+            counter, until = 0, 0 #tracking for loop
+            r, c = 2, 3 #rows and columns
+            plotTitle = f"Dispersion slice {dispersionSliceFormula} for {self.characteristicString}"
+            while until != -1:
+                if counter + r*c < totQs:
+                    until = counter + r*c
+                else: # this is the last plot
+                    until = -1
+                fig, axs = plt.subplots(r, c, constrained_layout=True, figsize=(18,12))
+                fig.suptitle(plotTitle)
+                for i, ax in enumerate(axs.flat):
+                    if counter + i < totQs:
+                        q = particularQs[counter + i]
+                        plotOptions = {
+                            'title': f"Mode no. {q}",
+                            'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
+                            'ylabel': dispersionSliceFormula}
+                        ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
+                        ax.set_yscale('log')
+                    else:
+                        plt.savefig(f'{path}dispersion_q{particularQs[counter]}to{particularQs[counter + i-1]}')
+                        plt.close()
+                        return #break the loop if there are no more modes to plot
+                plt.savefig(f'{path}dispersion_q{particularQs[counter]}to{particularQs[counter + r*c-1]}')
+                plt.close()
+                counter += r*c
 
     def figParams(self, path, flockSpeed, zoom = False):
         qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
@@ -500,7 +524,7 @@ class shapeAnalysis:
         fig.savefig(rf'{path}params{addLabel}')
         plt.close()
     
-    def figParamsSingle(self, path, flockSpeed):
+    def figParamsSingle(self, flockSpeed):
         qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
         fitParams = self.complexExpFitParams[2:]
 
@@ -509,14 +533,16 @@ class shapeAnalysis:
         fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
 
         parameterNames = [r"$R$", r"$\omega$", r"$\lambda$"]
+        mid = self.modeMax // 2
         for ind in range(3):
             ax = axes.flat[ind]
-            ax.scatter(qArray, fitParams[:,ind], label = parameterNames[ind])
-            coef1, power1 = fitPowerLaw(qArray[5:30], fitParams[:,ind][5:30])
+            ax.scatter(qArray, fitParams[:,ind], color='black')
+            coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[:,ind][5:mid])
             ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
-            coef1, power1 = fitPowerLaw(qArray[30:], fitParams[:,ind][30:])
+            coef1, power1 = fitPowerLaw(qArray[mid:], fitParams[:,ind][mid:])
             ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='g')
             ax.set_xlabel("Mode number $n$")
+            ax.set_ylabel(parameterNames[ind])
 
             ymin = fitParams[:,ind].min()
             ymax = fitParams[:,ind].max()
@@ -532,10 +558,9 @@ class shapeAnalysis:
             multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
         else:
             multiplier = flockSpeed/self.meanRadius #no corrections for simulation.
-        axes[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$", color='magenta') #flock speed in m/s
+        axes[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q$", color='magenta') #flock speed in m/s
 
         for i in range(3):
             axes[i].legend()
             self.giveSecondAxisWrapper(axes[i])
-        fig.savefig(rf'{path}paramsSingle')
-        plt.close()
+        return fig, axes

@@ -61,7 +61,7 @@ def getOrderParameters(poss, orients, shapes):
         polarizations[i] = polarizationOrderParameter(poss[i], orients[i])
         centeredPos = poss[i] - list(shapes[i].centroid.coords[0]) #should work even if shape is a MultiPolygon
         millings[i] = millingOrderParameter(centeredPos, orients[i])
-        shapePercentages[i] = shapePercentageOrderParameter(shapes[i])
+        shapePercentages[i], _ = shapePercentageOrderParameter(shapes[i])
     return polarizations, millings, shapePercentages
 
 def makerOrderParameterPlot(polarizations, millings, shapePercentages):
