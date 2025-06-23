@@ -126,18 +126,20 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
 newF = 'may14'
 seeds = range(12) # 0 to 11
 seeds = [2,3,4,5,6,7,8,9,10,11] # 2 to 11
+seeds = [8,10]
 
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
 
 startIter = 0
-endIter = 50000
+
 plotEvery = 10 #plot every nth iteration
 
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 df = pd.read_csv(f'{runFolder}analyses.csv', sep=',')
 # if __name__ == '__main__':
 for ind, row in df.iterrows():
+    endIter = 50000
     seed = int(row['seed'])
     if seed not in seeds:
         continue

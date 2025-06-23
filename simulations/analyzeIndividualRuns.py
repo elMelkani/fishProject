@@ -2,8 +2,10 @@
 # -*- coding: utf-8 -*-
 import os
 import pickle
+from matplotlib import figure
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 
 import init_phycalc
 from analysisClass import shapeAnalysis
@@ -12,6 +14,10 @@ from fishTools.fileManagement import REPO_PATH, loadDictFromCSV, writeRowsToCSV,
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
+
+def figureSaver(fig, axes, name):
+    fig.savefig(name)
+    plt.close(fig)
 
 def makeOrderPlot(path, fig, endIter):
     ax = fig.axes[0] 
@@ -26,12 +32,14 @@ def makeOrderPlot(path, fig, endIter):
 ####CHANGE THESE:
 newF = 'may14'
 seeds = range(12) # 0 to 11
-# seeds = [0]
+# seeds = [0,1,2]
 
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
 
-mode = 'singleExp'
+boolNonFitFig = False
+
+mode = 'doubleExp'
 if mode == 'doubleExp':
     whichZero = 6
     fitModeMin, fitModeMax = 10, 130
@@ -67,10 +75,17 @@ else:
     "iterations": iterations,
     "alphaParameter": 0.3
     }
+
+manualFile = f'{runFolder}analysesManual.csv'
+if os.path.exists(manualFile):
+    df = pd.read_csv(manualFile, sep=',')
+    manualFileExists = True
+else:
+    manualFileExists = False
+
 for seed in seeds:
     path = f"{runFolder}run{seed}/{fileNamePrefix}"
     
-
     loadFromDict = False
     if loadFromDict:
         dict = np.load(f'{path}zero{whichZero}_analysis.npy', allow_pickle=True).item()
@@ -93,21 +108,25 @@ for seed in seeds:
                 pass
         print(f"Done reading file {seed} and got {len(shapes)} shapes")
 
-        polarizations, millings, shapePercentages = getOrderParameters(np.array(poss), np.array(orients), np.array(shapes))
-        with open(f"{path}orders.pkl", "wb") as f: #use ab to append
-            allOrders = np.array([polarizations, millings, shapePercentages])
-            pickle.dump(allOrders, f)
+        if manualFileExists:
+            row = df.iloc[seed]
+            finalIter = int(row['endIter'])
+        else:
+            polarizations, millings, shapePercentages = getOrderParameters(np.array(poss), np.array(orients), np.array(shapes))
+            with open(f"{path}orders.pkl", "wb") as f: #use ab to append
+                allOrders = np.array([polarizations, millings, shapePercentages])
+                pickle.dump(allOrders, f)
 
-        for i in range(len(polarizations)):
-            if i < startClip:
-                continue
-            if polarizations[i] > polarizationThreshold or millings[i] < millingThreshold or shapePercentages[i] < shapeFractionThreshold:
-                finalIter = i
-                break
-        print(f"End iterations at {finalIter} for seed {seed} when polarization is {polarizations[finalIter]:.2f}, milling is {millings[finalIter]:.2f}, and shape fraction is {shapePercentages[finalIter]:.2f}.")
-        fig = makerOrderParameterPlot(polarizations, millings, shapePercentages)
-        makeOrderPlot(path, fig, finalIter)
-        writeRowsToCSV(f"{runFolder}analyses.csv", [[seed, startClip, finalIter, 1]], writeMode = 'a')
+            for i in range(len(polarizations)):
+                if i < startClip:
+                    continue
+                if polarizations[i] > polarizationThreshold or millings[i] < millingThreshold or shapePercentages[i] < shapeFractionThreshold:
+                    finalIter = i
+                    break
+            print(f"End iterations at {finalIter} for seed {seed} when polarization is {polarizations[finalIter]:.2f}, milling is {millings[finalIter]:.2f}, and shape fraction is {shapePercentages[finalIter]:.2f}.")
+            fig = makerOrderParameterPlot(polarizations, millings, shapePercentages)
+            makeOrderPlot(path, fig, finalIter)
+            writeRowsToCSV(f"{runFolder}analyses.csv", [[seed, startClip, finalIter, 1]], writeMode = 'a')
 
         shapes = np.array(shapes[startClip:finalIter])
 
@@ -117,13 +136,15 @@ for seed in seeds:
         shapeObject.computeCorrelations(modeMax)
     
     print(f"With mean radius of {shapeObject.meanRadius:.2f}, we can calculate up to {int(np.pi*shapeObject.meanRadius)} modes")
-    shapeObject.figRawShapes(path)
-    shapeObject.figMeanShape(path)
-    shapeObject.figPower(path)
-    shapeObject.figDispersion(path, normalizeBy = 'area', particularQs = [])
-    shapeObject.figDispersion(path, normalizeBy = 'max', particularQs = np.arange(2, fitModeMax, 3))
-    
-    print('Figures saved, now fitting correlations...')
+    if boolNonFitFig:
+        shapeObject.figRawShapes(path)
+        shapeObject.figMeanShape(path)
+        figureSaver(*shapeObject.figPower(), f'{path}power') # * unpacks the tuple returned by figPower
+        figureSaver(*shapeObject.figMorphology(), f'{path}morphology') 
+        shapeObject.figDispersion(path, normalizeBy = 'area', particularQs = [])
+        shapeObject.figDispersion(path, normalizeBy = 'max', particularQs = np.arange(2, fitModeMax, 3))
+        print('Figures saved, now fitting correlations...')
+        
     path = os.path.join(path, f"{mode}/")
     createFolder(path)
     shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits=None, mode = mode)
@@ -136,7 +157,7 @@ for seed in seeds:
         shapeObject.figParams(path, float(params['v0']), zoom = False)
         shapeObject.figParams(path, float(params['v0']), zoom = True)
     elif mode == 'singleExp':
-        shapeObject.figParamsSingle(path, float(params['v0']))
+        figureSaver(*shapeObject.figParamsSingle(float(params['v0'])), f'{path}paramsSingle') 
 
     shapeObject.figAutoCorrelations(path, particularQs = [])
     print(f"Done making plots for {path}")

@@ -235,9 +235,9 @@ def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-", alpha = 
         else:
             plotLabel = None  # no label
         if plotKind == 'plot':
-            ax.plot(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha) 
+            ax.plot(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1) 
         elif plotKind == 'scatter':
-            ax.scatter(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha)
+            ax.scatter(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1)
 
 # colors = plt.cm.tab10.colors
 colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']

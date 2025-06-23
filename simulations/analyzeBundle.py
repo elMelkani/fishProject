@@ -2,14 +2,12 @@ import os
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from pydantic import constr
-from sympy import plot
 
 import init_phycalc
 from analysisClass import shapeAnalysis
 from fishTools.fileManagement import createFolder, REPO_PATH, loadDictFromCSV
 from fishTools.correlation import combineData, dispersionCalculation
-from fishTools.fitting import fitPowerLaw
+from fishTools.fitting import fitPowerLaw, processParameters
 from fishTools.plotting import addManyPlots, plotAutocorrelations, plotDispersionSlice
 
 newF = 'may14'
@@ -18,7 +16,7 @@ runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 
-mode = 'singleExp'
+mode = 'doubleExp'
 if mode == 'doubleExp':
     whichZero = 6
     fitModeMin, fitModeMax = 10, 130
@@ -29,16 +27,21 @@ elif mode == 'singleExp':
     fitPowers = [None, None, None]
 
 boolPower = False
-boolSingleExp = False
+boolFit = True
 finalPlots = False
 plotAllCorrelations = False
 
 seeds = []
+badSeeds = [4,8]
 dicts = []
-df = pd.read_csv(f'{runFolder}analyses.csv', sep=',')
+# df = pd.read_csv(f'{runFolder}analyses.csv', sep=',')
+df = pd.read_csv(f'{runFolder}analysesManual.csv', sep=',')
 for ind, row in df.iterrows():
     seed = int(row['seed'])
     if int(row['goodness']) == 0:
+        print(f"Skipping run {seed}")
+        continue # bad seed
+    if seed in badSeeds:
         print(f"Skipping run {seed}")
         continue # bad seed
     else:
@@ -92,22 +95,46 @@ if boolPower:
     ax.tick_params(which='minor', labelbottom=False, labelleft=False)
     fig.savefig(f"{path}power.png", dpi = 600)
     plt.close()
+        
 
-if boolSingleExp:
-    fig, axes = shapeObject.figParamsSingle(float(params['v0']))
-    for i in range(3):
-        x_list = []
-        y_list = []
-        for dict in dicts:
-            temp = dict['complexExpFit'][2:]
-            y_list.append(temp[:,i])
-    
-        addManyPlots(axes[i], labels, qArrayList, y_list, plotKind = 'plot', linestyle ="-", alpha = 0.5)
-        axes[i].legend()
-    # axes[2].set_yscale('log')
-    # axes[2].set_xscale('log')
-    fig.savefig(f"{path}singleExpFit.png", dpi = 600)
-    plt.close()
+if boolFit:
+    if mode == 'singleExp':
+        fig, axes = shapeObject.figParamsSingle(float(params['v0']))
+        for i in range(3):
+            x_list = []
+            y_list = []
+            for dict in dicts:
+                temp = dict['complexExpFit'][2:]
+                y_list.append(temp[:,i])
+        
+            addManyPlots(axes[i], labels, qArrayList, y_list, plotKind = 'scatter', linestyle ="-", alpha = 0.25)
+            axes[i].legend()
+        fig.savefig(f"{path}singleExpFit.png", dpi = 600)
+        plt.close()
+    elif mode == 'doubleExp':
+        fitParams = processParameters(shapeObject.complexExpFitParams, "byOmega").copy()
+        fitParams = fitParams[2:]  # Exclude the first two modes
+        fig, axes = plt.subplots(3, 3, constrained_layout=True, figsize=(15, 15))
+        fittingFormula = r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
+        fig.suptitle(f"Fit parameters for {fittingFormula}{shapeObject.characteristicString}")
+        parameterNames = [r"$R_1$", r"$R_2$", r"I", r"$\omega_1$", r"$\lambda_1$", r"$\omega_2$", r"$\lambda_2$"]
+        for i in range(7):
+            ax = axes.flat[i]
+
+            x_list = []
+            y_list = []
+            for dict in dicts:
+                temp = dict['complexExpFit'][2:]
+                y_list.append(temp[:,i])
+            addManyPlots(ax, labels, qArrayList, y_list, plotKind = 'scatter', linestyle ="-", alpha = 0.25)
+            ax.scatter(qArray, fitParams[:,i], color='black')
+            ax.legend()
+            ax.set_xlabel("Mode number $n$")
+            ax.set_ylabel(parameterNames[i])
+            if i<=2: 
+                ax.set_yscale('log')
+        fig.savefig(f"{path}doubleExpFit.png", dpi = 600)
+        plt.close()
 
 if plotAllCorrelations:
     qs = [10,20,30,40,50,80]
@@ -171,8 +198,6 @@ if finalPlots:
     shapeObject.figDispersion(path, normalizeBy = 'area')
     shapeObject.figDispersion(path, normalizeBy = 'max')
 
-
-
-# analysisDict = shapeObject.prepareAnalysisDict()
-# np.save(f'{path}zero{whichZero}_analysis.npy', analysisDict)
-# print(f"Saved analysis data to {path}.")
+analysisDict = shapeObject.prepareAnalysisDict()
+np.save(f'{path}zero{whichZero}_{mode}_analysis.npy', analysisDict)
+print(f"Saved analysis data to {path}.")
