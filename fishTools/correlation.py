@@ -52,15 +52,15 @@ def timeCorrelationWelch(x, nperseg = None, noverlap = None, window = 'hann'):
     for start in range(0, n - nperseg + 1, step):
         seg = x[start:start+nperseg] * win
         acf_full = timeCorrelation(seg)
-        segments.append(acf_full)
+        segments.append(acf_full/acf_full[0])  # Normalize by the first value (which is the variance of the segment)
 
     segments = np.array(segments)
     R_mean = np.mean(segments, axis=0)
     std_real  = np.std(segments.real, axis=0)
     std_imag  = np.std(segments.imag, axis=0)
-    pp = R_mean[0].real
+    # pp = R_mean[0].real
 
-    return R_mean/pp, (std_real + 1j* std_imag)/pp
+    return R_mean, (std_real + 1j* std_imag)
 
 def dispersionCalculation(corrs, samplingRate = 1, normalizeBy = None, fractionToTake = 1):
     """

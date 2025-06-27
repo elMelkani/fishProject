@@ -57,13 +57,20 @@ def deleteAnalysisFolder(eventX):
 def getShapeObject(eventX, gsd, isClockwise):
     print(eventX.path_to_save)
     folder = str(eventX.path_to_save) + "/"
-    whereToSave = os.path.join(folder, "dataAnalysisBackground/")
-    createFolder(whereToSave)
+    if whichContour == 'raw':
+        whereToSave = os.path.join(folder, "dataAnalysisRaw/")
+    elif whichContour == 'backgrounded':
+        whereToSave = os.path.join(folder, "dataAnalysisBackground/")
     try:
-        contourPoints = np.load(f'{folder}raw_contours.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
+        if whichContour == 'raw':
+            contourPoints = np.load(f'{folder}raw_contours_for_raw.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
+        elif whichContour == 'backgrounded':
+            contourPoints = np.load(f'{folder}raw_contours_for_backgrounded.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
+        # contourPoints = np.load(f'{folder}raw_contours.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
     except FileNotFoundError:
         print("No contours found")
         return None, None
+    createFolder(whereToSave)
     # contourPoints = contourPoints[:, ::-1, :] #reverse the order of points to make it counter-clockwise
     shapes = []
     for contour in contourPoints:
@@ -82,7 +89,7 @@ def doAllAnalysis(shapeObject, whereToSave):
     shapeObject.computeCorrelations(modeMax)
 
     shapeObject.figRawShapes(whereToSave)
-    shapeObject.figMeanShape(whereToSave)
+    # shapeObject.figMeanShape(whereToSave)
     figureSaver(*shapeObject.figPower(), rf'{whereToSave}power')
     figureSaver(*shapeObject.figMorphology(), f'{whereToSave}morphology') 
     ppQs = np.arange(2, 30 + 1, 1) #in intervals of 10
@@ -124,6 +131,8 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
 particular = {'Year': 2024, 'Month': "March", 'Day': 1, 'Number': 55, 'Version': 1}
 doForAll = True # Set to False to only do the particular one
 
+whichContour = 'backgrounded'
+
 # df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/topological.csv"), sep=';')
 df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
 for ind, row in df.iterrows():
@@ -136,13 +145,12 @@ for ind, row in df.iterrows():
         continue
     eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
     gsd = row['GSD'] # gsd = 0.01m per pixel
-    # gsd = 0.01 # Default GSD, can be changed later if needed
     rotationIndicator = row['CounterClockwise']
     isClockwise = not(rotationIndicator == 1) # 1 means counter-clockwise, 0 means clockwise
     # deleteAnalysisFolder(eventX)
     shapeObject, whereToSave = getShapeObject(eventX, gsd, isClockwise)
     done = doAllAnalysis(shapeObject, whereToSave)
     if done == 1:
-        # doFit(shapeObject, whereToSave, mode = 'singleExp')
+        doFit(shapeObject, whereToSave, mode = 'singleExp')
         # doFit(shapeObject, whereToSave, mode = 'doubleExp')
         pass
