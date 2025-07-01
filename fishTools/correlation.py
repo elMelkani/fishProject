@@ -1,10 +1,60 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from scipy.signal import correlate, welch
 import numpy as np
 from scipy.interpolate import interp1d
-from scipy.signal.windows import hann
-from scipy.fft import fft, fftfreq, fftshift
+import scipy.signal as ssig
+import scipy.fft as sfft
+
+### Helper functions: 
+
+def divideForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, window = 'hann'):
+    """ 
+    Divides the input signal into segments for Welch's method.
+
+    Parameters:
+        nSegments: The number of segments to divide the signal into. If this is None, the function will check value of nperseg.
+        nperseg: The length of each segment. If None, it will use nSegments = 4.
+        overlapFraction: The fraction of overlap between segments (0 ≤ overlapFraction < 1).
+        window: The window function to apply to each segment ('hann' or None for no window). Use hann to correct for edge effects.
+    """
+    n = len(x)
+    if nSegments is None and nperseg is None:
+        nSegments = 4  # Default number of segments if nothing is provided
+    if nSegments is not None:
+        # Compute segment length and step from overlap fraction and desired number of segments
+        denom = nSegments - (nSegments - 1) * overlapFraction
+        nperseg = int(np.floor(n / denom))
+        step = int(np.floor(n * (1 - overlapFraction)/denom))
+        #use floor to underestimate nperseg and step to avoid exceeding the length of x
+
+        # Adjust if rounding caused mismatch
+        total_covered = step * (nSegments - 1) + nperseg
+        if total_covered > n: #should not happen
+            print('Time correlation warning: Total larger')
+            nperseg -= (total_covered - n)
+            step = int(np.floor(nperseg * (1 - overlapFraction)))
+    elif nperseg is not None: # If nperseg is provided, calculate step based on overlapFraction
+        step = int(np.floor(nperseg * (1 - overlapFraction)))
+
+    if window == 'hann':
+        win = ssig.windows.hann(nperseg)
+    elif window is None or window == 'ones':
+        win = np.ones(nperseg)
+    else:
+        raise ValueError("Only 'hann' and None are supported for now.")
+    # Note: window is not normalized here since we do not care about its energy contribution as long as it is equal for all segments.
+    return step, nperseg, win
+
+def normalizeDispersion(dispersion, normalizeBy = None):
+    if normalizeBy is None:
+        normalizer = 1
+    elif normalizeBy == 'area':
+        normalizer = np.sum(dispersion)
+    elif normalizeBy == 'max':
+        normalizer = np.max(dispersion)
+    return dispersion/normalizer  # Normalize the average power spectrum
+
+### Time correlation functions:
 
 def timeCorrelation(x):
     """
@@ -18,50 +68,19 @@ def timeCorrelation(x):
     """
     n = len(x)
     x = x - np.mean(x)       # Demean the time series
-    correlation = correlate(x, x, mode = 'full', method = 'fft') # computes z[l] = sum_l x[l] x*[l-k]
+    correlation = ssig.correlate(x, x, mode = 'full', method = 'fft') # computes z[l] = sum_l x[l] x*[l-k]
     #When computing correlation for h we want h* to be ahead of h to see positive modes. See latex notes.
     normalizer = np.linspace(n, 1, num=n, endpoint=True) # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
     return correlation[n-1:]/normalizer #Returns only non-negative lags.
 
-def divideForWelch(x, nSegments = 8, overlapFraction = 0.5, window = 'hann'):
-    n = len(x)
-    # Compute segment length and step from overlap fraction and desired number of segments
-    denom = nSegments - (nSegments - 1) * overlapFraction
-    nperseg = int(np.floor(n / denom))
-    step = int(np.floor(n * (1 - overlapFraction)/denom))
-    #use floor to underestimate nperseg and step to avoid exceeding the length of x
-
-    # Adjust if rounding caused mismatch
-    total_covered = step * (nSegments - 1) + nperseg
-    if total_covered > n: #should not happen
-        print('Time correlation warning: Total larger')
-        nperseg -= (total_covered - n)
-        step = int(np.floor(nperseg * (1 - overlapFraction)))
-
-    if window == 'hann':
-        win = hann(nperseg)
-    elif window is None or window == 'ones':
-        win = np.ones(nperseg)
-    else:
-        raise ValueError("Only 'hann' and None are supported for now.")
-    return step, nperseg, win
-
-
-def timeCorrelationWelch(x, nSegments = 8, overlapFraction = 0.5, window='hann'):
+def timeCorrelationWelch_core(x, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann'):
     """
-    Estimate the autocorrelation of a signal using Welch-like segment averaging.
-
-    Parameters:
-        x              : 1D array (complex or real) signal
-        nSegments      : number of segments to divide the signal into
-        overlapFraction: fractional overlap between segments (0 ≤ overlap < 1)
-        window         : window function ('hann' or None)
-    
+    Estimate the time-correlation of a signal using Welch-like segment averaging.
     Returns:
         R_mean : mean autocorrelation
         R_std  : standard deviation of autocorrelation across segments
     """
-    step, nperseg, win = divideForWelch(x, nSegments, overlapFraction, window)
+    step, nperseg, win = divideForWelch(x, nSegments, nperseg, overlapFraction, window)
 
     segments = []
     for i in range(nSegments):
@@ -83,22 +102,18 @@ def timeCorrelationWelch(x, nSegments = 8, overlapFraction = 0.5, window='hann')
 
     return mean, stdReal + 1j * stdImag
 
-def normalizedDispersionWelch(x, samplingRate = 1, nSegments = 8, overlapFraction = 0.5, window='hann', normalizeBy = None):
+def timeCorrelationWelch(x, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann'):
+    mean, _ = timeCorrelationWelch_core(x, nSegments, nperseg, overlapFraction, window)
+    return mean
+
+### Spectral density functions:
+
+def normalizedDispersionWelch_core(x, samplingRate = 1, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann', normalizeBy = None):
     """
     Estimate the spectral density of a signal using Welch-like segment averaging.
     We shall be normalizing the spectral density of each segment before averaging.
-
-    Parameters:
-        x              : 1D array (complex or real) signal
-        nSegments      : number of segments to divide the signal into
-        overlapFraction: fractional overlap between segments (0 ≤ overlap < 1)
-        window         : window function ('hann' or None)
-    
-    Returns:
-        R_mean : mean autocorrelation
-        R_std  : standard deviation of autocorrelation across segments
     """
-    step, nperseg, win = divideForWelch(x, nSegments, overlapFraction, window)
+    step, nperseg, win = divideForWelch(x, nSegments, nperseg, overlapFraction, window)
 
     segments = []
     for i in range(nSegments):
@@ -109,8 +124,8 @@ def normalizedDispersionWelch(x, samplingRate = 1, nSegments = 8, overlapFractio
             print(f"Warning: Segment {i} is shorter than nperseg. Length: {len(seg)}")
             seg = np.pad(seg, (0, nperseg - len(seg)))
         seg = seg.flatten() * win.flatten()
-        fft_seg = fft(seg)
-        power = np.abs(fft_seg)**2
+        fftSeg = sfft.fft(seg)
+        power = np.abs(fftSeg)**2
 
         norm_factor = np.sum(np.abs(seg)**2) # Normalize by power at lag zero (i.e., segment energy)
         power /= norm_factor  # <- per-segment normalization
@@ -118,57 +133,22 @@ def normalizedDispersionWelch(x, samplingRate = 1, nSegments = 8, overlapFractio
 
     segments = np.array(segments)
     P_avg = np.mean(segments, axis=0)
-    P_avg_shifted = fftshift(P_avg)
-    if normalizeBy is None:
-        normalizer = 1
-    elif normalizeBy == 'area':
-        normalizer = np.sum(P_avg_shifted)
-    elif normalizeBy == 'max':
-        normalizer = np.max(P_avg_shifted)
-    P_avg_shifted /= normalizer  # Normalize the average power spectrum
-    f_shifted = fftshift(fftfreq(nperseg, d=1/samplingRate))
-    return P_avg_shifted, f_shifted
+    P_avg_shifted = sfft.fftshift(P_avg)
+    P_avg_shifted_normalized = normalizeDispersion(P_avg_shifted, normalizeBy)
 
+    P_std = np.std(segments.real, axis=0)
+    P_std_shifted = sfft.fftshift(P_std)
 
-# def timeCorrelationWelch(x, nperseg = None, noverlap = None, window = 'hann'):
-#     """
-#     Estimate the autocorrelation of a signal using Welch-like segment averaging.
+    f_shifted = sfft.fftshift(sfft.fftfreq(nperseg, d=1/samplingRate))
+    return P_avg_shifted_normalized, P_std_shifted, f_shifted
 
-#     Parameters:
-#         x         : 1D array (complex or real) signal
-#         nperseg   : segment length
-#         noverlap  : number of overlapping points between segments
-#         window    : window function (e.g., 'hann' or None)
-#     """
-#     n = len(x)
-#     if nperseg is None or nperseg > n:
-#         nperseg = n // 8
-#     if noverlap is None:
-#         noverlap = nperseg // 2
-#     step = nperseg - noverlap
-
-#     if window == 'hann':
-#         win = hann(nperseg)
-#     elif window is None:
-#         win = np.ones(nperseg)
-#     else:
-#         raise ValueError("Only 'hann' and None are supported for now.")
-
-#     win = win / np.sqrt(np.sum(win**2))  # Normalize for energy
-
-#     segments = []
-#     for start in range(0, n - nperseg + 1, step):
-#         seg = x[start:start+nperseg] * win
-#         acf_full = timeCorrelation(seg)
-#         segments.append(acf_full/acf_full[0])  # Normalize by the first value (which is the variance of the segment)
-
-#     segments = np.array(segments)
-#     R_mean = np.mean(segments, axis=0)
-#     std_real  = np.std(segments.real, axis=0)
-#     std_imag  = np.std(segments.imag, axis=0)
-#     # pp = R_mean[0].real
-
-#     return R_mean, (std_real + 1j* std_imag)
+def normalizedDispersionWelch(x, samplingRate = 1, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann', normalizeBy = None):
+    """
+    Estimate the spectral density of a signal using Welch-like segment averaging.
+    We shall be normalizing the spectral density of each segment before averaging.
+    """
+    P_avg_shifted_normalized, _, f_shifted = normalizedDispersionWelch_core(x, samplingRate, nSegments, nperseg, overlapFraction, window, normalizeBy)
+    return P_avg_shifted_normalized, f_shifted
 
 def dispersionCalculation(corrs, samplingRate = 1, normalizeBy = None, fractionToTake = 1):
     """
@@ -187,13 +167,7 @@ def dispersionCalculation(corrs, samplingRate = 1, normalizeBy = None, fractionT
         fftResult = np.fft.fft(corrs[q, :][:toTake])
         # absoluteAmplitudes = np.abs(np.fft.fftshift(fftResult))**2 #TODO: why?
         absoluteAmplitudes = np.abs(np.fft.fftshift(fftResult))
-        if normalizeBy is None:
-            normalizer = 1
-        elif normalizeBy == 'area':
-            normalizer = np.sum(absoluteAmplitudes)
-        elif normalizeBy == 'max':
-            normalizer = np.max(absoluteAmplitudes)
-        dispersion[:,q] = absoluteAmplitudes/normalizer
+        dispersion[:,q] = normalizeDispersion(absoluteAmplitudes, normalizeBy)
     frequencies = np.fft.fftfreq(toTake, d=1/samplingRate) #send total time and dt here.
     frequenciesSorted = np.fft.fftshift(frequencies) # Sort the FFT result to go from most negative to most positive frequency
     return (dispersion, frequenciesSorted)
@@ -208,7 +182,7 @@ def dispersionCalculationWelch(deltaQs, samplingRate = 1, normalizeBy = None, se
     counter = 0
     for q in range(modeMax):
         signal = np.conj(deltaQs[:, q])
-        f, Pxx = welch(signal,
+        f, Pxx = ssig.welch(signal,
             fs = samplingRate,                  # Sampling frequency
             window ='hann',           # Window function
             nperseg = nperseg, # Segment length; Increase for higher frequency resolution, noisier estimate. Recommend ≈ N/8 to N/4
@@ -216,17 +190,13 @@ def dispersionCalculationWelch(deltaQs, samplingRate = 1, normalizeBy = None, se
             return_onesided=False,    # For complex signals (use True for real)
             scaling='spectrum' # Scale the PSD by the number of points in each segment
         )
-        if normalizeBy is None:
-            normalizer = 1
-        elif normalizeBy == 'area':
-            normalizer = np.sum(Pxx)
-        elif normalizeBy == 'max':
-            normalizer = np.max(Pxx)
-        if counter == 0:
+        if counter == 0: # only do this calculation once since it gives same result each time
             idx_sorted = np.argsort(f)
             counter += 1
-        dispersion[:,q] = Pxx[idx_sorted].T/normalizer
+        dispersion[:,q] = normalizeDispersion(Pxx[idx_sorted].T, normalizeBy)
     return (dispersion, f[idx_sorted])
+
+### Other:
 
 def getCommonInterpolation(xs, ys, numPoints = 500, interpolationType = 'linear'):
     """
