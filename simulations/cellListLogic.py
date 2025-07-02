@@ -70,13 +70,13 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryD
                 
                 if boundaryDynamics: # if interacting with x axis
                     dvec = np.array([0, -pos[1]], dtype=np.float32) # points towards the projection on x axis
-                    dist2 = dvec[0]**2 + dvec[1]**2
+                    # dist2 = dvec[0]**2 + dvec[1]**2
                     yDis = pos[1]
                     if yDis < 2*rr:
-                        rep = rep + 2*np.array([1, 1], dtype=np.float32) #point along x axis
+                        rep = rep + 1*np.array([1, 1], dtype=np.float32) #repel towards a 45 degree ray
                         repulsedFlag = True
                     elif yDis < thresh:
-                        ori = ori + np.array([thresh - yDis, 0], dtype=np.float32) + np.array([0, -0.5*yDis], dtype=np.float32) #point along x axis #point along x axis
+                        ori = ori + np.array([(thresh - yDis)*1, 0], dtype=np.float32) + np.array([0, -0.1*yDis], dtype=np.float32) #
                         gotSomething = True
 
                 # now go over nbrs

@@ -4,6 +4,7 @@
 *.csv
 *checkpoint.ipynb
 *.mp4
+*.toml
 
 # folders:
 sde/BVP/*
