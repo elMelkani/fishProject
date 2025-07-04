@@ -34,7 +34,27 @@ def giveSecondAxis(ax, scalingFactor, xlabel = None, logScale = False):
         ax2.set_xlabel(xlabel)
     return ax2
 
-def plotParams(axes, qRange, fitParams, logLog = False, **kwargs):
+def getParameterNames(mode = 'doubleExp'):
+    """
+    Returns the names of the parameters for the given mode.
+    """
+    if mode == 'doubleExp':
+        parameterNames = [r"$R_1$", r"$R_2$", r"I", r"$\omega_1$", r"$\lambda_1$", r"$\omega_2$", r"$\lambda_2$"]
+        bag = [[0,1,2], [3,5], [4,6]] #indices of parameters to plot in each axis
+    elif mode == 'normalizedDoubleExp':
+        parameterNames = [r"$R$", r"I", r"$\omega_1$", r"$\lambda_1$", r"$\omega_2$", r"$\lambda_2$"]
+        bag = [[0,1], [2,4], [3,5]]
+    elif mode == 'singleExp':
+        parameterNames = [r"$R$", r"$\omega$", r"$\lambda$"]
+        bag = [[0], [1], [2]]
+    elif mode == 'normalizedSingleExp':
+        parameterNames = [r"$\omega$", r"$\lambda$"]
+        bag = [[0], [1]]
+    else:
+        raise ValueError(f"Unknown mode: {mode}")
+    return parameterNames, bag
+
+def plotParams(axes, qRange, fitParams, **kwargs):
     """
     Plots the fit parameters of a sum of 2 exponential fit.
 
@@ -63,6 +83,30 @@ def plotParams(axes, qRange, fitParams, logLog = False, **kwargs):
     ax.scatter(qRange, fitParams[:,4], label=parameterNames[4])
     ax.scatter(qRange, fitParams[:,6], label=parameterNames[6])
     ax.legend(scatterpoints=1, loc='upper left')
+
+    for k, val in kwargs.items():
+        if k == "xlabel":
+            for outerind, ax in enumerate(axes.flat):
+                ax.set_xlabel(val)
+    return axes
+
+def plotParams2(axes, qRange, fitParams, mode = 'doubleExp', **kwargs):
+    """
+    Plots the fitting parameters of fits on autocorrelations.
+
+    Parameters:
+        axes: Three axis objects one which to plot.
+        qRange: Range of q values which may be mode numbers or wavevectors
+        fitParams: fitting parameters
+    Returns:
+        axes for further manipulation
+    """
+    parameterNames, bag = getParameterNames(mode)
+
+    for axInd, indicesForAxis in enumerate(bag):
+        for paramInd in indicesForAxis:
+            print(f"Plotting {parameterNames[paramInd]} on axis {axInd}")
+            axes.flat[axInd].scatter(qRange, fitParams[:,paramInd], label=parameterNames[paramInd])
 
     for k, val in kwargs.items():
         if k == "xlabel":

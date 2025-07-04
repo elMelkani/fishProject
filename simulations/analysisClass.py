@@ -8,8 +8,9 @@ import plotly.graph_objects as go
 
 import fishTools.init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation
-from fishTools.fitting import getFit, processParameters, fitPowerLaw, fitPowerLawLinear
-from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis
+# from fishTools.fitting import 
+from fishTools.fitting2 import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear
+from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis, getParameterNames, plotParams2
 from simulations.fishSimulateFunctions import shapePercentageOrderParameter
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
@@ -59,6 +60,8 @@ class shapeAnalysis:
         self.fittingFunctions = None # created from tSequence and the fit parameters
         self.fitParamsPowerLawCoefs = None # coefficients of the power law fits on the parameters of the fitting functions
         self.fitParamsPowers = None # corresponding powers of the power law fits
+
+        self.flockSpeed = None
 
         if shapes is None and correlationData is None and analysisDictionary is not None: #build from dictionary
             self.GSD = analysisDictionary["GSD"]
@@ -181,12 +184,9 @@ class shapeAnalysis:
         return self.correlations
     
     def fitTimeCorrelations(self, whichZero, inits=None, mode = 'doubleExp'):
-        if mode == 'doubleExp':
-            nParams = 7 #7 parameters for double exponential fit
-        elif mode == 'singleExp':
-            nParams = 3 #3 parameters for single exponential fit
+        nParams = getNParams(mode) #get the number of parameters for the fitting function
         complexExpFit = np.zeros((self.modeMax, nParams)) #for each mode
-        errorsFit = np.zeros((self.modeMax,1))
+        errorsFit = np.zeros((self.modeMax, 1))
         fittedTimes = np.zeros(self.modeMax)
         fitters = []
         for i in range(self.modeMax):
@@ -194,15 +194,22 @@ class shapeAnalysis:
                 complexExpFit[i], errorsFit[i], fittedTimes[i] = np.zeros(nParams), 0, self.iterations - 1
                 fitters.append(np.zeros(self.iterations))
                 continue
-            corr = self.correlations[i]
+            if mode == 'doubleExp' or mode == 'singleExp':
+                corr = self.correlations[i]
+            elif mode == 'normalizedDoubleExp' or mode == 'normalizedSingleExp':
+                corr = self.correlations[i] / self.correlations[i][0] #normalize the correlation by the first point
             if inits is None: # we guess some initial conditions
                 if nParams == 3:
                     initParams = np.array([corr[0].real, 1, 1])
                 elif nParams == 7:
                     initParams = np.array([corr[0].real, corr[0].real, 0, 1, 1, -1, 1])
+                elif nParams == 6:
+                    initParams = np.array([0.5, 0.1, 1, 1, -1, 1])
+                elif nParams == 2:
+                    initParams = np.array([1, 1])
             else:
                 initParams = inits[i-2] #conventionally inits provided start from mode 2
-            (complexExpFit[i], errorsFit[i], fittedTimes[i], fitter, eqn) = getFit(self.tSequence, corr, whichZero, initParams = initParams, mode = mode)
+            (complexExpFit[i], errorsFit[i], fittedTimes[i], fitter, _) = getFit(self.tSequence, corr, whichZero, initParams = initParams, mode = mode)
             fitters.append(fitter)
         if nParams == 7:
             self.complexExpFitParams = processParameters(complexExpFit, "byOmega").copy() #reorder the parameters
@@ -215,23 +222,30 @@ class shapeAnalysis:
     
     def fitParams(self, fitModeMin, fitModeMax, fitPowers, mode = 'doubleExp'):
         qFitArray = np.arange(fitModeMin, fitModeMax, dtype=float)
+        nParams = getNParams(mode) #get the number of parameters for the fitting function
+        fittingCoefs = np.zeros(nParams)
+        optimalFitPowers = np.zeros(nParams)
         if mode == 'doubleExp':
-            fittingCoefs = np.zeros(7)
-            optimalFitPowers = np.zeros(7)
-            for i in range(7):
+            for i in range(nParams):
                 if i==4 or i==6: #lambdas: want to ensure positive coef here
                     fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], coefPositive=True)
                 if i==3 or i==5: #omegas: want to ensure fixed power = 1 here
-                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower=True)
+                    # fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower=True)
+                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
                 else:
                     fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
-            print(f"Optimal fitting powers for double exponential fit: {optimalFitPowers}")
-        elif mode == 'singleExp':
-            fittingCoefs = np.zeros(3)
-            optimalFitPowers = np.zeros(3)
-            for i in range(3):
+        elif mode == 'normalizedDoubleExp':
+            for i in range(6):
+                if i == 3 or i == 5: #lambdas: want to ensure positive coef here
+                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], coefPositive=True)
+                if i == 2 or i == 4: #omegas: want to ensure fixed power = 1 here
+                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+                else:
+                    fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+        elif mode == 'normalizedSingleExp' or mode == 'singleExp':
+            for i in range(nParams):
                 fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
-            print(f"Optimal fitting powers for single exponential fit: {optimalFitPowers}")
+        print(f"Optimal fitting powers for mode {mode} fit: {optimalFitPowers}")
         self.fitParamsPowerLawCoefs = fittingCoefs
         self.fitParamsPowers = optimalFitPowers
         return fittingCoefs
@@ -498,6 +512,15 @@ class shapeAnalysis:
 
         self.giveSecondAxisWrapper(ax)
         return fig, ax
+    
+    def getDispersionFormula(self, normalizeBy = None):
+        if normalizeBy == 'area':
+            dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
+        elif normalizeBy == 'max':
+            dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\max_\omega \langle|h(q,\omega)|^2\rangle}$"
+        else:
+            dispersionFormula = r"$\langle|h(q,\omega)|^2\rangle$"
+        return dispersionFormula
 
     def figDispersion(self, path, normalizeBy = 'area', particularQs = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
@@ -649,6 +672,53 @@ class shapeAnalysis:
         axes[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q$", color='magenta') #flock speed in m/s
 
         for i in range(3):
+            axes[i].legend()
+            self.giveSecondAxisWrapper(axes[i])
+        return fig, axes
+
+    def figParamsGeneral(self, mode = 'doubleExp'):
+        qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
+        fitParams = self.complexExpFitParams[2:]
+
+        if mode == 'normalizedSingleExp':
+            nAxes = 2
+        else:
+            nAxes = 3
+        _, fittingFormula = getFittingFunction(0, mode, *fitParams[0]) # unpack the list into a tuple
+        parameterNames, bag = getParameterNames(mode)
+
+        fig, axes = plt.subplots(1, nAxes, constrained_layout = True, figsize = figSizeThreePanel)
+        fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
+        plotOptions = {"xlabel": "Mode number $n$"}
+        plotParams2(axes, qArray, fitParams, mode, **plotOptions)
+        
+        if mode == 'normalizedSingleExp' or mode == 'singleExp':
+            mid = self.modeMax // 2
+            for ind in range(nAxes):
+                ax = axes.flat[ind]
+                coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[:,ind][5:mid])
+                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
+                coef1, power1 = fitPowerLaw(qArray[mid:], fitParams[:,ind][mid:])
+                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='g')
+                ax.set_ylabel(parameterNames[ind])
+        else:
+            powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
+            for axInd, indicesForAxis in enumerate(bag):
+                for paramInd in indicesForAxis:
+                    axes.flat[axInd].plot(qArray, powerLawFits[paramInd], label=rf'{self.fitParamsPowerLawCoefs[paramInd]:.2e} $q^{{{self.fitParamsPowers[paramInd]:.2f}}}$', linestyle='--')
+
+        if self.flockSpeed is not None:
+            if self.dt < 0.2:
+                multiplier = self.flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
+            else:
+                multiplier = self.flockSpeed/self.meanRadius #no corrections for simulation.
+            if not mode == 'normalizedSingleExp':
+                axToPlot = 1
+            else:
+                axToPlot = 0
+            axes[axToPlot].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q = {self.flockSpeed:.2f}n$", color='magenta') #flock speed in m/s
+
+        for i in range(nAxes):
             axes[i].legend()
             self.giveSecondAxisWrapper(axes[i])
         return fig, axes

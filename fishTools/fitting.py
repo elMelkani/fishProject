@@ -6,11 +6,27 @@ import math
 from scipy.stats import linregress
 #from numba import njit
 
+# def getFittingFunction(x, mode, **params):
+#     if mode == 'singleExp':
+#         if 'R' not in params or 'omega' not in params or 'lambda' not in params:
+#             raise KeyError("Missing required keys in params: 'R', 'omega', 'lambda'")
+#         functionValues = params['R'] * np.exp(1j * params['omega'] * x - params['lambda'] * x)
+#         eqn = rf'${params['R']:.3e} e^{{ ({1j*params['omega']-params['lambda']:.3e}) \tau }} $'
+#     elif mode == 'normalizedSingleExp':
+#         if 'omega' not in params or 'lambda' not in params:
+#             raise KeyError("Missing required keys in params: 'omega', 'lambda'")
+#         functionValues = np.exp(1j * params['omega'] * x - params['lambda'] * x)
+#         eqn = rf'$e^{{ ({1j*params['omega']-params['lambda']:.3e}) \tau }} $'
+#     return functionValues, eqn
+
 def complexExpSum(x, R1, R2, im, w1, lbda1, w2, lbda2):
     return ((R1+im*1j) * np.exp( 1j*w1*x -lbda1*x ) + (R2-im*1j) * np.exp( 1j*w2*x -lbda2*x ))
 
 def singleExp(x, R, w, lbda):
     return R * np.exp(1j*w*x -lbda*x)
+
+def singleExpN(x, w, lbda):
+    return np.exp(1j*w*x -lbda*x)
 
 def singleExpFiniteWindow(x, durationDetails, R, w, lbda): #x is of form [0, dt, 2dt, ...]
     totalLength, zeroPoint, pointsToSkip = durationDetails
@@ -39,6 +55,10 @@ def formEquationSingle(R, w, lbda):
     eqn = rf'${R:.3e} e^{{ ({1j*w-lbda:.3e}) \tau }} $'
     return eqn
 
+def formEquationSingleN(R, w, lbda):
+    eqn = rf'${R:.3e} e^{{ ({1j*w-lbda:.3e}) \tau }} $'
+    return eqn
+
 def processParameters(params, protocol):
     """
     Rearranges the fitting parameters of the two exponential fit according to given protocol
@@ -64,18 +84,6 @@ def findNthZero(x, y, whichZero:int):
         if count == whichZero or i==totalTime - 1:
             return i
         if y[i]*y[i+1]<0: #change in sign
-            count+=1
-
-#@njit # never used
-def findNthZero2(y, whichZero:int):
-    count = 0
-    totalTime = y.shape[0]
-    for i in range(totalTime):
-        if i == totalTime - 1:
-            return np.NaN
-        if count == whichZero:
-            return i
-        if y.real[i]*y.real[i+1]<0: #change in sign
             count+=1
 
 def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleExp'):
@@ -171,39 +179,6 @@ def getFit(x, y, whichZero:int, pointsToKeep:int=5000, initParams = None, mode =
         fitter = complexExpSum(x, *complexExpFit)
         eqn = formEquation(*complexExpFit)
     return (complexExpFit, errorsFit, fittedTime, fitter, eqn)
-
-# def fitPowerLawOld(x, y, power = None, coefPositive = False):
-#     """
-#     Fits a power law of the form y = ax^n to a list of (x, y) points. If n is not provided, it will be estimated from the data using linear regression on the log-log scale.
-
-#     Parameters:
-#         List of (x, y) points.
-#         n (float): Exponent of the power law (can be positive or negative or zero).
-#     Returns:
-#         coef (float): Coefficient of the power law.
-#     """
-#     bounds = 4.0 #don't allow power larger than bounds so that initial guess for fitting is not too far off
-#     mask = x > 0
-#     x = x[mask]  # Remove points where x < 0 to Avoid division by zero or invalid operations involving log
-#     y = y[mask]
-#     if power is None:
-#         slope, intercept, _, _, _ = linregress(np.log(x), np.log(np.abs(y))) #we lose sign here but correct it later
-#         power = slope
-#         print(f"Power law exponent estimated from data: {power}")
-#         coef = np.exp(intercept)
-#         if np.sum(y < 0) > np.sum(y >= 0): # Determine dominant sign of y
-#             coef *= -1  # Flip sign if most y values are negative
-#         if power > bounds:
-#             power = bounds
-#     else:
-#         # Calculate the coefficient a using the formula: a = sum(x^n * y) / sum(x^(2n))
-#         print(f"Power law here: {power}")
-#         coef = np.sum(x**power * y) / np.sum(x**(2 * power))
-#         if coefPositive and coef < 0:
-#             print("Coefficient is negative, setting to zero")
-#             coef = 0
-#     return (coef, power)
-
 
 def power_law(x, c, n):
     return c * np.power(x, n)

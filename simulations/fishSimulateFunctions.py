@@ -64,13 +64,13 @@ def getOrderParameters(poss, orients, shapes):
         shapePercentages[i], _ = shapePercentageOrderParameter(shapes[i])
     return polarizations, millings, shapePercentages
 
-def makerOrderParameterPlot(polarizations, millings, shapePercentages):
+def makerOrderParameterPlot(order1, order2, order3, labels = ["Polarization", "Milling", "Relative area of biggest shape"]):
     fig, ax = plt.subplots(constrained_layout=True, figsize = (16.0, 9)) # double the conventional size
-    fig.suptitle("Polarization and milling order parameters")
-    ax.plot(polarizations, label = "Polarization")
-    ax.plot(millings, label = "Milling")
-    ax.plot(shapePercentages, label = "Relative area of biggest shape")
-    ax.set_xlim(0, len(polarizations))
+    fig.suptitle("Order parameters")
+    ax.plot(order1, label = labels[0])
+    ax.plot(order2, label = labels[1])
+    ax.plot(order3, label = labels[2])
+    ax.set_xlim(0, len(order1))
     ax.legend()
     ax.set_xlabel("Iteration")
     ax.set_ylabel("Order parameter")

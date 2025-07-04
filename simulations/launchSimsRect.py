@@ -38,7 +38,7 @@ def launchCompute(seed):
     with open(f"{folder}run{seed}/{fileName}orders.pkl", "wb") as f:
         allOrders = np.array([polarizations[:endIter], millings[:endIter], shapePercentages[:endIter]])
         pickle.dump(allOrders, f)
-    fig = makerOrderParameterPlot(polarizations[:endIter], millings[:endIter], shapePercentages[:endIter])
+    fig = makerOrderParameterPlot(polarizations[:endIter], millings[:endIter], shapePercentages[:endIter], labels = ["Polarization", "y center", "Relative area of biggest shape"])
     fig.savefig(f"{folder}run{seed}/{fileName}{seed}_order", dpi = 500, bbox_inches="tight")
     plt.close(fig)
     return (successBool, endIter)
@@ -47,19 +47,12 @@ if platform=='darwin': #mac
     numRealizations = 0
     nProcesses = min(numRealizations, 8)
 else:
-    numRealizations = 5
+    numRealizations = 8
     nProcesses = min(numRealizations, 25)
 
-packing = 0.5 #packing fraction
-N, iterations = 5000, 20000
-Lx = 120*2
-Ly = 8*N*packing/Lx
-boundaryDynamics = True 
-
-
 packing = 1.2
-N, iterations = 1000, 30000 #use N 4500
-Lx = 40*2
+N, iterations = 4000, 30000 #use N 4500
+Lx = 130*2
 Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
 
@@ -71,7 +64,7 @@ params = {
     "v0": 0.1, # 25 should always be smaller than rr/dt
     "sigma": 0.05, #strength of noise
     "alpha": np.pi*250/180, #field of perception
-    "omega": np.pi*20/180, #max turning speed in radians per unit time
+    "omega": np.pi*10/180, #max turning speed in radians per unit time
     "Lx": Lx, #
     "Ly": Ly,
     "N": N,
@@ -81,7 +74,7 @@ params = {
     "seed": 21
 }
 
-newF = 'testRectSmall'
+newF = '3JulyRect'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""
