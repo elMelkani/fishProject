@@ -38,10 +38,6 @@ r_vec['g'][1] = 1
 liftBasis = annulus.derivative_basis(2)
 lift = lambda A, n: d3.Lift(A, liftBasis, n)
 
-print(coords)
-print(coords['r'])
-print(rcoord)
-
 problem = d3.IVP([T, Tder, tau1], namespace=locals())
 problem.add_equation("dt(T) - Tder = 0")
 # problem.add_equation("dt(Tder) - lap(T) + lift(tau1, -1) = 0")
@@ -61,6 +57,7 @@ T['g'] = T['g'] + 0.5*np.random.randn(*T['g'].shape)  # Add some noise
 
 t = 0
 R, Theta = np.meshgrid(r[0], phi[:, 0], indexing='ij')  # Shape: (64, 128)
+print(r[0])
 
 r = 3
 c = 3
@@ -77,6 +74,8 @@ while solver.proceed:
         ax = axes.flatten()[counter]
         c = ax.pcolormesh(Theta, R, T['g'].T, shading='auto')
         ax.set_xlabel(f"T at t={t:.2f}")
+        ax.set_xticklabels([]) # hide theta labels
+        ax.set_yticklabels([]) # hide r labels
         plt.colorbar(c, ax=ax)
         counter +=1
 plt.show()

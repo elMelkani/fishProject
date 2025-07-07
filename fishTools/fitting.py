@@ -4,87 +4,48 @@ import numpy as np
 from scipy.optimize import least_squares, curve_fit
 import math
 from scipy.stats import linregress
-#from numba import njit
 
-# def getFittingFunction(x, mode, **params):
-#     if mode == 'singleExp':
-#         if 'R' not in params or 'omega' not in params or 'lambda' not in params:
-#             raise KeyError("Missing required keys in params: 'R', 'omega', 'lambda'")
-#         functionValues = params['R'] * np.exp(1j * params['omega'] * x - params['lambda'] * x)
-#         eqn = rf'${params['R']:.3e} e^{{ ({1j*params['omega']-params['lambda']:.3e}) \tau }} $'
-#     elif mode == 'normalizedSingleExp':
-#         if 'omega' not in params or 'lambda' not in params:
-#             raise KeyError("Missing required keys in params: 'omega', 'lambda'")
-#         functionValues = np.exp(1j * params['omega'] * x - params['lambda'] * x)
-#         eqn = rf'$e^{{ ({1j*params['omega']-params['lambda']:.3e}) \tau }} $'
-#     return functionValues, eqn
-
-def complexExpSum(x, R1, R2, im, w1, lbda1, w2, lbda2):
-    return ((R1+im*1j) * np.exp( 1j*w1*x -lbda1*x ) + (R2-im*1j) * np.exp( 1j*w2*x -lbda2*x ))
-
-def singleExp(x, R, w, lbda):
-    return R * np.exp(1j*w*x -lbda*x)
-
-def singleExpN(x, w, lbda):
-    return np.exp(1j*w*x -lbda*x)
-
-def singleExpFiniteWindow(x, durationDetails, R, w, lbda): #x is of form [0, dt, 2dt, ...]
-    totalLength, zeroPoint, pointsToSkip = durationDetails
-
-    if x[0] != 0:
-        raise Exception("Time sequence does not start from zero")
-    dt = (x[1] - x[0])/pointsToSkip #time steps in the original tSequence
-    stopTime = totalLength*dt
-    print(f"original dt {dt} and stop time at {stopTime}")
-    #originalNormalizer = np.linspace(totalLength, 1, num=totalLength, endpoint=True)
-    originalNormalizer = np.linspace(stopTime, 0, totalLength, endpoint=False)
-    normalizer = originalNormalizer[0:zeroPoint][::pointsToSkip]
-
-    term1 = 1
-    term2 = -1/(2*lbda)
-    term3 = np.exp(2*lbda*(x-stopTime))/(2*lbda)
-
-    windowPart = (term2 + term3)/(normalizer)
-    return R*np.exp(1j*w*x -lbda*x)*(term1 + windowPart)
-
-def formEquation(R1, R2, im, w1, lbda1, w2, lbda2):
-    eqn = rf'$({R1+1j*im:.3e}) e^{{ ({1j*w1-lbda1:.3e}) \tau }} + ({R2-1j*im:.3e}) e^{{ ({1j*w2-lbda2:.3e}) \tau }}$'
-    return eqn
-
-def formEquationSingle(R, w, lbda):
-    eqn = rf'${R:.3e} e^{{ ({1j*w-lbda:.3e}) \tau }} $'
-    return eqn
-
-def formEquationSingleN(R, w, lbda):
-    eqn = rf'${R:.3e} e^{{ ({1j*w-lbda:.3e}) \tau }} $'
-    return eqn
-
-def processParameters(params, protocol):
+def getNParams(mode):
     """
-    Rearranges the fitting parameters of the two exponential fit according to given protocol
+    Returns the number of parameters for the given mode.
     """
-    nParams = params.shape[0]
-    if protocol == "byOmega": #exponential with larger omega should be the first exponential
-        for i in range(nParams):
-            if params[i][3] < params[i][5]:
-                newParams = [params[i][1], params[i][0], -params[i][2], params[i][5], params[i][6], params[i][3], params[i][4]] #exchange the terms in the sum
-                params[i] = np.array(newParams)
-    elif protocol == "byAmplitude":
-        for i in range(nParams): #exponential with larger amplitude should be the first exponential
-            if params[i][0] < params[i][1]:
-                newParams = [params[i][1], params[i][0], -params[i][2], params[i][5], params[i][6], params[i][3], params[i][4]] #exchange the terms in the sum
-                params[i] = np.array(newParams)
-    return params
+    if mode == 'singleExp':
+        return 3  # R, omega, lambda
+    elif mode == 'normalizedSingleExp':
+        return 2  # omega, lambda
+    elif mode == 'doubleExp':
+        return 7  # R1, R2, im, omega1, lambda1, omega2, lambda2
+    elif mode == 'normalizedDoubleExp':
+        return 6  # R, im, omega1, lambda1, omega2, lambda2
+    else:
+        raise ValueError(f"Unknown mode: {mode}")
 
-def findNthZero(x, y, whichZero:int):
-    count = 0
-    totalTime = x.shape[0]
-    y = y.real
-    for i in range(totalTime):
-        if count == whichZero or i==totalTime - 1:
-            return i
-        if y[i]*y[i+1]<0: #change in sign
-            count+=1
+def getFittingFunction(x, mode, *params):
+    if mode == 'singleExp': # The parameters are R, omega, lambda
+        if len(x) == 0: #fake value to get symbolic equation
+            return 0, r"$R e^{{ (i\omega-\lambda) t }}$"
+        functionValues = params[0] * np.exp(1j * params[1] * x - params[2] * x)
+        eqn = rf'${params[0]:.3e} e^{{ ({1j*params[1]-params[2]:.3e}) \tau }} $'
+    elif mode == 'normalizedSingleExp': # The parameters are omega, lambda
+        if len(x) == 0: #fake value to get symbolic equation
+            return 0, r"$e^{{ (i\omega-\lambda) t }}$"
+        functionValues = np.exp(1j * params[0] * x - params[1] * x)
+        eqn = rf'$e^{{ ({1j*params[0]-params[1]:.3e}) \tau }} $'
+    elif mode == 'doubleExp': # The parameters are R1, R2, im, omega1, lambda1, omega2, lambda2
+        if len(x) == 0: #fake value to get symbolic equation
+            return 0, r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_2-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
+        C1 = params[0] + 1j * params[2]
+        C2 = params[1] - 1j * params[2]
+        functionValues = (C1 * np.exp(1j * params[3] * x - params[4] * x) + C2 * np.exp(1j * params[5] * x - params[6] * x))
+        eqn = rf'$({C1:.3e}) e^{{ ({1j*params[3]-params[4]:.3e}) \tau }} + ({C2:.3e}) e^{{ ({1j*params[5]-params[6]:.3e}) \tau }}$'
+    elif mode == 'normalizedDoubleExp': # The parameters are R, im, omega1, lambda1, omega2, lambda2
+        if len(x) == 0: #fake value to get symbolic equation
+            return 0, r"$(R+i I) e^{{ (i\omega_1-\lambda_1) t }} + (1-R-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
+        C1 = params[0] + 1j * params[1]
+        C2 = 1 - params[0] - 1j * params[2]
+        functionValues = (C1 * np.exp(1j * params[2] * x - params[3] * x) + C2 * np.exp(1j * params[4] * x - params[5] * x))
+        eqn = rf'$({C1:.3e}) e^{{ ({1j*params[2]-params[3]:.3e}) \tau }} + ({C2:.3e}) e^{{ ({1j*params[4]-params[5]:.3e}) \tau }}$'
+    return functionValues, eqn
 
 def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleExp'):
     """
@@ -98,46 +59,24 @@ def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleE
     Returns:
         result from least_squares as well as the index i at which the whichZero'th zero occurs
     """
-    xLen = len(x)
     i = findNthZero(x, y, whichZero) #finds index of the x and y arrays where y has its Nth zero with N = whichZero
 
     pointsToSkip = math.ceil(i/pointsToKeep) #If pointsToSkip = 1, i.e. when pointsToKeep >= i, then has no effect.
     newX = (x[0:i])[::pointsToSkip]
     newY = (y[0:i])[::pointsToSkip]
 
-    if mode == 'singleExp' or mode == 'singleExpFiniteWindow':
-        constraint = ([-np.inf, -np.inf, 0], np.inf) #0 is the constraint on lambda to stop lambda from blowing up
-    elif mode =='doubleExp':
-        constraint = ([-np.inf, -np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf) #to stop lambda from blowing up
-    if mode == 'singleExp' or mode == 'doubleExp':
-        argsToPass = (newX, newY, mode)
-    elif mode == 'singleExpFiniteWindow':
-        durationDetails = (xLen, i, pointsToSkip)
-        argsToPass = (newX, newY, mode, durationDetails) #window fit also takes info about data length
-    result = least_squares(residuals, params0, args=argsToPass, bounds = constraint, method='trf')
-    return (result, i)
-
-def residuals(params, x, y, mode='doubleExp', otherInfo = None):
-    """
-    Returns the residuals (errors) between given y points and computed y points based on mode used. Used for scipy least_squares.
-
-    Parameters:
-        params: parameters for computing the complex exponential sum
-        x: array of x points
-        y: array of y points to which we fit
-    Returns:
-        residuals1d: a concatention of the real differences and the imaginary differences
-    """
+    #0 is the constraint on lambda(s) to stop it from blowing up; other parameters have no constraints (-np.inf)
     if mode == 'singleExp':
-        diff = singleExp(x, *params) - y #difference between y points and prediction
-    elif mode == 'singleExpFiniteWindow':
-        diff = singleExpFiniteWindow(x, otherInfo, *params) - y #difference between y points and prediction
+        constraint = ([-np.inf, -np.inf, 0], np.inf) 
+    elif mode == 'normalizedSingleExp':
+        constraint = ([-np.inf, 0], np.inf)
     elif mode =='doubleExp':
-        diff = complexExpSum(x, *params) - y #difference between y points and prediction
-    residuals1d = np.empty(y.size*2, dtype=np.float64) #The residues is made up of the real and imaginary parts of the differences.
-    residuals1d[0:residuals1d.size:2] = diff.real #:2 at end -> means we are adding at every other element
-    residuals1d[1:residuals1d.size:2] = diff.imag # in this way we have residuals = [ diffReal[0], diffImag[0], diffReal[1], diffImag[1], ...]
-    return residuals1d
+        constraint = ([-np.inf, -np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf) 
+    elif mode == 'normalizedDoubleExp':
+        constraint = ([-np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf)
+    argsToPass = (newX, newY, mode)
+    result = least_squares(residuals, params0, args = argsToPass, bounds = constraint, method='trf')
+    return (result, i)
 
 def getFit(x, y, whichZero:int, pointsToKeep:int=5000, initParams = None, mode = 'doubleExp'):
     """
@@ -160,25 +99,66 @@ def getFit(x, y, whichZero:int, pointsToKeep:int=5000, initParams = None, mode =
     """
     if not len(x) == len(y):
         raise ValueError(f"len(x) = {len(x)} and len(y) = {len(y)}. They should be equal")
-    if initParams is None:
-        if mode == 'singleExp' or mode == 'singleExpFiniteWindow':
-            initParams = np.array([0.5, 0.5, 0.5]) #something quite random
+    if initParams is None: #something quite random
+        if mode == 'singleExp':
+            initParams = np.array([0.5, 0.5, 0.5]) 
+        elif mode == 'normalizedSingleExp':
+            initParams = np.array([0.5, 0.5])
         elif mode =='doubleExp':
-            initParams = np.array([0.5, 0.5, 0.5, 1, 1, -1, 1]) #something quite random
+            initParams = np.array([0.5, 0.5, 0.5, 1, 1, -1, 1])
+        elif mode == 'normalizedDoubleExp':
+            initParams = np.array([0.5, 0.5, 1, 1, -1, 1])
     (result, fittedTime) = fitZeroesFast(x, y, initParams, whichZero, pointsToKeep, mode)
     complexExpFit = result.x
     errorsFit = result.cost
-    if mode == 'singleExp':
-        fitter = singleExp(x, *complexExpFit)
-        eqn = formEquationSingle(*complexExpFit)
-    elif mode == 'singleExpFiniteWindow':
-        durationDetails = (len(x), len(x), 1) # we want fitted function for the whole length and at all points
-        fitter = singleExpFiniteWindow(x, durationDetails, *complexExpFit)
-        eqn = formEquationSingle(*complexExpFit)
-    elif mode == 'doubleExp':
-        fitter = complexExpSum(x, *complexExpFit)
-        eqn = formEquation(*complexExpFit)
-    return (complexExpFit, errorsFit, fittedTime, fitter, eqn)
+    fittingFunctionValues, eqn = getFittingFunction(x, mode, *complexExpFit)
+    return (complexExpFit, errorsFit, fittedTime, fittingFunctionValues, eqn)
+
+def processParameters(params, protocol, mode = 'doubleExp'):
+    """
+    Rearranges the fitting parameters of the two exponential fit according to given protocol.
+    If protocol is "byOmega", the exponential with larger omega should be the first exponential.
+    If protocol is "byAmplitude", the exponential with larger amplitude should be the first exponential.
+    """
+    nParams = params.shape[0]
+    for i in range(nParams):
+        if mode == 'doubleExp':
+            if (protocol == "byOmega" and params[i][3] < params[i][5]) or (protocol == "byAmplitude" and params[i][0] < params[i][1]): 
+                newParams = [params[i][1], params[i][0], -params[i][2], params[i][5], params[i][6], params[i][3], params[i][4]] #exchange the terms in the sum
+                params[i] = np.array(newParams)
+        elif mode == 'normalizedDoubleExp':
+            if (protocol == "byOmega" and params[i][2] < params[i][4]) or (protocol == "byAmplitude" and params[i][0] < 1 - params[i][0]): 
+                newParams = [1 - params[i][0], -params[i][1], params[i][4], params[i][5], params[i][2], params[i][3]] #exchange the terms in the sum
+                params[i] = np.array(newParams)
+    return params
+
+def findNthZero(x, y, whichZero:int):
+    count = 0
+    totalTime = x.shape[0]
+    y = y.real
+    for i in range(totalTime):
+        if count == whichZero or i==totalTime - 1:
+            return i
+        if y[i]*y[i+1]<0: #change in sign
+            count+=1
+
+def residuals(params, x, y, mode = 'doubleExp'):
+    """
+    Returns the residuals (errors) between given y points and computed y points based on mode used. Used for scipy least_squares.
+
+    Parameters:
+        params: parameters for computing the complex exponential sum
+        x: array of x points
+        y: array of y points to which we fit
+    Returns:
+        residuals1d: a concatention of the real differences and the imaginary differences
+    """
+    fittingFunctionValues, _ = getFittingFunction(x, mode, *params)
+    diff = fittingFunctionValues - y #difference between y points and prediction
+    residuals1d = np.empty(y.size*2, dtype=np.float64) #The residues is made up of the real and imaginary parts of the differences.
+    residuals1d[0:residuals1d.size:2] = diff.real #:2 at end -> means we are adding at every other element
+    residuals1d[1:residuals1d.size:2] = diff.imag # in this way we have residuals = [ diffReal[0], diffImag[0], diffReal[1], diffImag[1], ...]
+    return residuals1d
 
 def power_law(x, c, n):
     return c * np.power(x, n)

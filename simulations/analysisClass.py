@@ -8,8 +8,7 @@ import plotly.graph_objects as go
 
 import fishTools.init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation
-# from fishTools.fitting import 
-from fishTools.fitting2 import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear
+from fishTools.fitting import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear
 from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis, getParameterNames, plotParams2
 from simulations.fishSimulateFunctions import shapePercentageOrderParameter
 
@@ -114,6 +113,14 @@ class shapeAnalysis:
             "hQs": self.hQs,
             "meanShape": self.meanShape,
             "meanRadius": self.meanRadius,
+        }
+        return analysis
+    
+    def prepareFitDict(self):
+        analysis = {
+            "GSD": self.GSD,
+            "isClockwise": self.isClockwise,
+            "tSequence": self.tSequence,
 
             "correlations": self.correlations,
             "correlationDeviations": self.correlationDeviations,
@@ -459,6 +466,7 @@ class shapeAnalysis:
             fig, axs = plt.subplots(r, c, constrained_layout=True, figsize=(18,12))
             fig.suptitle(plotTitle)
             correlations = self.correlations[counter:until]
+            correlations = correlations/correlations[:,[0]]
             fittedTimes = self.fittedTimes[counter:until]
             fitters = self.fittingFunctions[counter:until]
 
@@ -476,6 +484,7 @@ class shapeAnalysis:
             fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
             fig.suptitle(plotTitle)
             correlations = self.correlations[q]
+            correlations = correlations/correlations[0]
             fittedTimes = self.fittedTimes[q]
             fitters = self.fittingFunctions[q]
 
@@ -521,13 +530,10 @@ class shapeAnalysis:
         else:
             dispersionFormula = r"$\langle|h(q,\omega)|^2\rangle$"
         return dispersionFormula
-
-    def figDispersion(self, path, normalizeBy = 'area', particularQs = []):
-        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
-        if normalizeBy == 'area':
-            dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\sum_\omega \langle|h(q,\omega)|^2\rangle}$"
-        elif normalizeBy == 'max':
-            dispersionFormula = r"$\frac{\langle|h(q,\omega)|^2\rangle}{\max_\omega \langle|h(q,\omega)|^2\rangle}$"
+    
+    #TODO: Put Welch stuff here.
+    def figDispersion(self, normalizeBy = 'area'):
+        dispersionFormula = self.getDispersionFormula(normalizeBy)
         (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
         if self.dt > 0.5: #if dt is larger than 0.5 seconds, we assume it is a simulation and not an experiment
             yLabel = r"Frequency $\omega$ (iteration inverse)"
@@ -538,24 +544,16 @@ class shapeAnalysis:
             'xlabel': "Mode number $n$",
             'ylabel': yLabel
         }
-
         fig, ax = plt.subplots(constrained_layout=True, figsize=figSize)
         ax = plotDispersion(ax, dispersion, frequenciesSorted, **plotOptions)
         self.giveSecondAxisWrapper(ax)
+        return fig, ax
 
-        plt.savefig(rf'{path}dispersion_{normalizeBy}')
-        plt.close()
+    def figDispersionSlices(self, path, normalizeBy = 'area', particularQs = []):
+        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
+        dispersionFormula = self.getDispersionFormula(normalizeBy)
+        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
 
-        # for q in particularQs:
-        #     plotOptions = {
-        #         'title': f"Dispersion slice {dispersionSliceFormula} at mode no. {q}",
-        #         'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
-        #         'ylabel': dispersionSliceFormula}
-
-        #     fig, ax = plt.subplots(constrained_layout=True, figsize = figSize)
-        #     ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
-        #     plt.savefig(rf'{path}_dispersion_q{q}')
-        #     plt.close()
         totQs = len(particularQs)
         if totQs > 0:
             counter, until = 0, 0 #tracking for loop
@@ -585,98 +583,98 @@ class shapeAnalysis:
                 plt.close()
                 counter += r*c
 
-    def figParams(self, path, flockSpeed, zoom = False):
-        qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
-        complexExpFit = processParameters(self.complexExpFitParams, "byOmega").copy()
-        powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
+    # def figParams(self, path, flockSpeed, zoom = False):
+    #     qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
+    #     complexExpFit = processParameters(self.complexExpFitParams, "byOmega").copy()
+    #     powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
 
-        fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = figSizeThreePanel)
-        fittingFormula = r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
-        fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
-        plotOptions = {"xlabel": "Mode number $n$"}
-        plotParams(axs, qArray, complexExpFit[2:], **plotOptions)
+    #     fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = figSizeThreePanel)
+    #     fittingFormula = r"$(R_1+i I) e^{{ (i\omega_1-\lambda_1) t }} + (R_1-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
+    #     fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
+    #     plotOptions = {"xlabel": "Mode number $n$"}
+    #     plotParams(axs, qArray, complexExpFit[2:], **plotOptions)
 
-        for i in range(7):
-            if i <=2:
-                axisInd = 0
-            elif i ==3 or i ==5:
-                axisInd = 1
-            elif i ==4 or i==6:
-                axisInd = 2
-            axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$', linestyle='--')
+    #     for i in range(7):
+    #         if i <=2:
+    #             axisInd = 0
+    #         elif i ==3 or i ==5:
+    #             axisInd = 1
+    #         elif i ==4 or i==6:
+    #             axisInd = 2
+    #         axs[axisInd].plot(qArray, powerLawFits[i], label=rf'{self.fitParamsPowerLawCoefs[i]:.2e} $q^{{{self.fitParamsPowers[i]:.2f}}}$', linestyle='--')
 
-        allValues = np.concatenate((complexExpFit[2:,0], complexExpFit[2:,1], complexExpFit[2:,2]), axis=0) #Concatenate all y axis values
-        minAbs = np.min(np.abs(allValues))
-        axs[0].set_yscale("symlog", linthresh = minAbs) 
-        axs[0].set_xscale("log") 
+    #     allValues = np.concatenate((complexExpFit[2:,0], complexExpFit[2:,1], complexExpFit[2:,2]), axis=0) #Concatenate all y axis values
+    #     minAbs = np.min(np.abs(allValues))
+    #     axs[0].set_yscale("symlog", linthresh = minAbs) 
+    #     axs[0].set_xscale("log") 
         
-        if self.dt < 0.2:
-            multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
-        else:
-            multiplier = flockSpeed/self.meanRadius #no corrections for simulation.
+    #     if self.dt < 0.2:
+    #         multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
+    #     else:
+    #         multiplier = flockSpeed/self.meanRadius #no corrections for simulation.
 
-        axs[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$", color='magenta') #flock speed in m/s
-        for i in range(3):
-            axs[i].legend()
-            self.giveSecondAxisWrapper(axs[i])
+    #     axs[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {flockSpeed:.3f}q$", color='magenta') #flock speed in m/s
+    #     for i in range(3):
+    #         axs[i].legend()
+    #         self.giveSecondAxisWrapper(axs[i])
 
-        addLabel = ''
-        if zoom:
-            addLabel = '_zoomed'
-            allValues = np.concatenate((powerLawFits[0], powerLawFits[1], powerLawFits[2]), axis=0) #Concatenate all y axis values
-            allValues = [v for v in allValues if v > 0] # Remove negative values from allValues because its a loglog plot
-            if allValues != []:
-                axs[0].set_ylim([min(allValues), max(allValues)])
-            allValues = np.concatenate((powerLawFits[3], powerLawFits[5]), axis=0) #Concatenate all y axis values
-            axs[1].set_ylim([min(allValues), max(allValues)])
-            allValues = np.concatenate((powerLawFits[4], powerLawFits[6]), axis=0) #Concatenate all y axis values
-            axs[2].set_ylim([min(allValues), max(allValues)])
+    #     addLabel = ''
+    #     if zoom:
+    #         addLabel = '_zoomed'
+    #         allValues = np.concatenate((powerLawFits[0], powerLawFits[1], powerLawFits[2]), axis=0) #Concatenate all y axis values
+    #         allValues = [v for v in allValues if v > 0] # Remove negative values from allValues because its a loglog plot
+    #         if allValues != []:
+    #             axs[0].set_ylim([min(allValues), max(allValues)])
+    #         allValues = np.concatenate((powerLawFits[3], powerLawFits[5]), axis=0) #Concatenate all y axis values
+    #         axs[1].set_ylim([min(allValues), max(allValues)])
+    #         allValues = np.concatenate((powerLawFits[4], powerLawFits[6]), axis=0) #Concatenate all y axis values
+    #         axs[2].set_ylim([min(allValues), max(allValues)])
 
-        fig.savefig(rf'{path}params{addLabel}')
-        plt.close()
+    #     fig.savefig(rf'{path}params{addLabel}')
+    #     plt.close()
     
-    def figParamsSingle(self, flockSpeed):
-        qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
-        fitParams = self.complexExpFitParams[2:]
+    # def figParamsSingle(self, flockSpeed):
+    #     qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
+    #     fitParams = self.complexExpFitParams[2:]
 
-        fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize = figSizeThreePanel)
-        fittingFormula = r"$R e^{{ (i\omega-\lambda) t }}$"
-        fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
+    #     fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize = figSizeThreePanel)
+    #     fittingFormula = r"$R e^{{ (i\omega-\lambda) t }}$"
+    #     fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
 
-        parameterNames = [r"$R$", r"$\omega$", r"$\lambda$"]
-        mid = self.modeMax // 2
-        for ind in range(3):
-            ax = axes.flat[ind]
-            ax.scatter(qArray, fitParams[:,ind], color='black')
-            coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[:,ind][5:mid])
-            ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
-            coef1, power1 = fitPowerLaw(qArray[mid:], fitParams[:,ind][mid:])
-            ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='g')
-            ax.set_xlabel("Mode number $n$")
-            ax.set_ylabel(parameterNames[ind])
+    #     parameterNames = [r"$R$", r"$\omega$", r"$\lambda$"]
+    #     mid = self.modeMax // 2
+    #     for ind in range(3):
+    #         ax = axes.flat[ind]
+    #         ax.scatter(qArray, fitParams[:,ind], color='black')
+    #         coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[:,ind][5:mid])
+    #         ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
+    #         coef1, power1 = fitPowerLaw(qArray[mid:], fitParams[:,ind][mid:])
+    #         ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='g')
+    #         ax.set_xlabel("Mode number $n$")
+    #         ax.set_ylabel(parameterNames[ind])
 
-            ymin = fitParams[:,ind].min()
-            ymax = fitParams[:,ind].max()
-            padding = 0.1 * (ymax - ymin)  # optional padding
-            if ind == 0: # do this before setting limits
-                ax.set_yscale('log')
-                ax.set_xscale('log')
-                ax.set_ylim(ymin, ymax + padding)
-            else:
-                ax.set_ylim(ymin - padding, ymax + padding)
+    #         ymin = fitParams[:,ind].min()
+    #         ymax = fitParams[:,ind].max()
+    #         padding = 0.1 * (ymax - ymin)  # optional padding
+    #         if ind == 0: # do this before setting limits
+    #             ax.set_yscale('log')
+    #             ax.set_xscale('log')
+    #             ax.set_ylim(ymin, ymax + padding)
+    #         else:
+    #             ax.set_ylim(ymin - padding, ymax + padding)
 
-        if self.dt < 0.2:
-            multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
-        else:
-            multiplier = flockSpeed/self.meanRadius #no corrections for simulation.
-        axes[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q$", color='magenta') #flock speed in m/s
+    #     if self.dt < 0.2:
+    #         multiplier = flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
+    #     else:
+    #         multiplier = flockSpeed/self.meanRadius #no corrections for simulation.
+    #     axes[1].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q$", color='magenta') #flock speed in m/s
 
-        for i in range(3):
-            axes[i].legend()
-            self.giveSecondAxisWrapper(axes[i])
-        return fig, axes
+    #     for i in range(3):
+    #         axes[i].legend()
+    #         self.giveSecondAxisWrapper(axes[i])
+    #     return fig, axes
 
-    def figParamsGeneral(self, mode = 'doubleExp'):
+    def figParams(self, mode = 'doubleExp'):
         qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
         fitParams = self.complexExpFitParams[2:]
 
@@ -684,10 +682,10 @@ class shapeAnalysis:
             nAxes = 2
         else:
             nAxes = 3
-        _, fittingFormula = getFittingFunction(0, mode, *fitParams[0]) # unpack the list into a tuple
+        _, fittingFormula = getFittingFunction([], mode, *fitParams[0]) # unpack the list into a tuple
         parameterNames, bag = getParameterNames(mode)
 
-        fig, axes = plt.subplots(1, nAxes, constrained_layout = True, figsize = figSizeThreePanel)
+        fig, axes = plt.subplots(1, nAxes, constrained_layout = True, figsize = (6*nAxes,6))
         fig.suptitle(f"Fit parameters for {fittingFormula}{self.characteristicString}")
         plotOptions = {"xlabel": "Mode number $n$"}
         plotParams2(axes, qArray, fitParams, mode, **plotOptions)

@@ -9,7 +9,8 @@ from fishTools.fileManagement import SHARED_PATH
 from fishTools.handler import VideoHandler
 from fishTools.fitting import fitPowerLaw
 from fishTools.correlation import getCommonInterpolation
-from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, addManyPlots, combinations
+from fishTools.plotting import addManyPlots
+from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, combinations
 
 categoryDict = {
     'Year': 2022,

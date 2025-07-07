@@ -6,13 +6,13 @@ import colorsys
 from scipy.interpolate import interp1d, RegularGridInterpolator
 
 from fishTools.fileManagement import SHARED_PATH
-from fishTools.fitting import findNthZero, findNthZero2, fitPowerLaw
+from fishTools.fitting import findNthZero, fitPowerLaw
 from fishTools.correlation import dispersionCalculation, getCommonInterpolation
 from fishTools.plotting import plotDispersionSlice, plotDispersion, plotDispersionPhysical
 from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, addManyPlots, timeCorrelationInterpolator, combinations
 
 def zeroListMaker(correlations, whichZero):
-    zeros = [findNthZero2(correlations[ind], whichZero) for ind in np.arange(nQValues)] 
+    zeros = [findNthZero(correlations[ind], whichZero) for ind in np.arange(nQValues)] 
     time = np.array(zeros)/60 #to get time in seconds
     return time**(-1)
 

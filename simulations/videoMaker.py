@@ -109,38 +109,40 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 200, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = 'testRectSmall'
+newF = '3JulyRect'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 seed = 2
+seeds = [0,1,2,3,4,5,6,7]
 fileName = ""
-path = f"{folder}run{seed}/{fileName}"
 
 startIter = 0
 endIter = 50000
 
 params = loadDictFromCSV(f"{folder}/params.csv")
 
-poss= []
-orients = []
-shapes = []
-counter = 0
-with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
-    try:
-        while True:
-            # Load each object until EOFError is raised
-            position, orient, shape = pickle.load(f)
-            poss.append(position)
-            orients.append(orient)
-            shapes.append(shape)
-            counter += 1
-            if counter > endIter:
-                break
-    except EOFError:
-        pass
-print("Done reading file")
-poss = np.array(poss)
-orients = np.array(orients)
+for seed in seeds:
+    path = f"{folder}run{seed}/{fileName}"
+    poss= []
+    orients = []
+    shapes = []
+    counter = 0
+    with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
+        try:
+            while True:
+                # Load each object until EOFError is raised
+                position, orient, shape = pickle.load(f)
+                poss.append(position)
+                orients.append(orient)
+                shapes.append(shape)
+                counter += 1
+                if counter > endIter:
+                    break
+        except EOFError:
+            pass
+    print("Done reading file")
+    poss = np.array(poss)
+    orients = np.array(orients)
 
-endIter = min(endIter, poss.shape[0])  # Ensure we don't exceed the number of iterations available
+    endIter = min(endIter, poss.shape[0])  # Ensure we don't exceed the number of iterations available
 
-makeVideo(fishObject = "quiver", kinematicInfo = False, showShapes = True, showInteractionZones = True)
+    makeVideo(fishObject = "quiver", kinematicInfo = False, showShapes = True, showInteractionZones = True)
