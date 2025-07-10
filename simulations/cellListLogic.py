@@ -76,7 +76,7 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryD
                         rep = rep + 1*np.array([1, 1], dtype=np.float32) #repel towards a 45 degree ray
                         repulsedFlag = True
                     elif yDis < thresh:
-                        ori = ori + np.array([(thresh - yDis)*1, 0], dtype=np.float32) + np.array([0, -0.1*yDis], dtype=np.float32) #
+                        ori = ori + 20*np.array([1, 0], dtype=np.float32) # + np.array([0, -yDis/thresh], dtype=np.float32) #
                         gotSomething = True
 
                 # now go over nbrs

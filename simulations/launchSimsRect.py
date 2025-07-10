@@ -38,7 +38,7 @@ def launchCompute(seed):
     with open(f"{folder}run{seed}/{fileName}orders.pkl", "wb") as f:
         allOrders = np.array([polarizations[:endIter], millings[:endIter], shapePercentages[:endIter]])
         pickle.dump(allOrders, f)
-    fig = makerOrderParameterPlot(polarizations[:endIter], millings[:endIter], shapePercentages[:endIter], labels = ["Polarization", "y center", "Relative area of biggest shape"])
+    fig = makerOrderParameterPlot(polarizations[:endIter], millings[:endIter], shapePercentages[:endIter], labels = ["PolX", "PolY", "Relative area of biggest shape"])
     fig.savefig(f"{folder}run{seed}/{fileName}{seed}_order", dpi = 500, bbox_inches="tight")
     plt.close(fig)
     return (successBool, endIter)
@@ -47,24 +47,24 @@ if platform=='darwin': #mac
     numRealizations = 0
     nProcesses = min(numRealizations, 8)
 else:
-    numRealizations = 8
+    numRealizations = 6
     nProcesses = min(numRealizations, 25)
 
-packing = 1.2
-N, iterations = 4000, 30000 #use N 4500
-Lx = 130*2
+packing = 0.8
+N, iterations = 8000, 20000 #use N 4500
+Lx = 160*2
 Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
 
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 7.0, #radius of orientation zone
-    "ra": 7.5, # 7 radius of attraction zone
+    "ro": 9.0, #radius of orientation zone
+    "ra": 9.7, # 7 radius of attraction zone
     "dt": 1.0,
     "v0": 0.1, # 25 should always be smaller than rr/dt
-    "sigma": 0.05, #strength of noise
-    "alpha": np.pi*250/180, #field of perception
-    "omega": np.pi*10/180, #max turning speed in radians per unit time
+    "sigma": 0.1, #strength of noise
+    "alpha": np.pi*270/180, #field of perception
+    "omega": np.pi*20/180, #max turning speed in radians per unit time
     "Lx": Lx, #
     "Ly": Ly,
     "N": N,
@@ -74,7 +74,7 @@ params = {
     "seed": 21
 }
 
-newF = '3JulyRect'
+newF = '10JulyRect'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

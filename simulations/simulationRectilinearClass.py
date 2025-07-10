@@ -6,7 +6,7 @@ import numpy as np
 from tqdm import tqdm
 import alphashape
 
-from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary2, shapePercentageOrderParameter
+from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary, shapePercentageOrderParameter
 from cellListLogic import findNeighbours
 
 """
@@ -42,7 +42,7 @@ class fishSimulationRect:
         if iPos is None:
             iPos = (np.random.rand(self.N, 2)).astype(np.float32)
             iPos[:,0] = iPos[:,0]*self.Lx # length in x direction
-            iPos[:,1] = iPos[:,1]*self.Ly/2 # length in y direction
+            iPos[:,1] = iPos[:,1]*2*self.Ly/3 # length in y direction
             self.pos = iPos
         else:
             self.pos = iPos
@@ -79,8 +79,10 @@ class fishSimulationRect:
         v0 = self.v0
 
         success = True
-        polarizations = np.zeros(self.iterations)
-        yCenters = np.zeros(self.iterations)
+        # polarizations = np.zeros(self.iterations)
+        # yCenters = np.zeros(self.iterations)
+        polXs = np.zeros(self.iterations)
+        polYs = np.zeros(self.iterations)
         shapePercentages = np.zeros(self.iterations)
         for i in tqdm(range(self.iterations), ascii=True):
             pos = self.pos
@@ -92,7 +94,9 @@ class fishSimulationRect:
             cos, sin= np.cos(orient), np.sin(orient)
             cos, sin= np.cos(orient), np.sin(orient)
             pos[:,0] += cos*v0
-            pos[:,1] += sin*v0
+            # pos[:,1] += sin*v0
+            comYMove = v0*np.sum(sin)/self.N
+            pos[:,1] += sin*v0 - comYMove
             pos[:, 0] -= self.Lx * (pos[:, 0] // self.Lx)
             pos[:, 1] -= self.Ly * (pos[:, 1] // self.Ly)
 
@@ -100,18 +104,22 @@ class fishSimulationRect:
             self.pos = pos
             self.orient = orient
 
-            polarizations[i] = polarizationOrderParameter(pos, orient)
             if self.boundaryDynamics:
-                contourPoints, shapePercentage = getUpperBoundary2(pos, self.Lx, margin = 7)
+                contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 10, alpha = self.alphaParameter)
             else:
                 contourPoints = alphashape.alphashape(pos, alpha = self.alphaParameter) #of type shapely.Polygon
                 shapePercentage, _ = shapePercentageOrderParameter(contourPoints)
 
             shapePercentages[i] = shapePercentage
+            # polarizations[i] = polarizationOrderParameter(pos, orient)
+            meanPol = np.mean(np.exp(1j*orient))
+            polXs[i] = meanPol.real
+            polYs[i] = meanPol.imag
 
-            yCenters[i] = np.mean(pos[:, 1])  # Store the mean y-coordinate of the fish
+            # yCenters[i] = np.mean(pos[:, 1])  # Store the mean y-coordinate of the fish
 
             yield (pos, orient, contourPoints)
+            # yield (pos, orient, [])
         #When the generating loop is exhausted, we send health details of simulation
-        return (success, i + 1, polarizations, yCenters/self.Ly, shapePercentages) 
+        return (success, i + 1, polXs, polYs, shapePercentages) 
         #i + 1 since this is the value at which things are not computed. if run was successful i + 1 = iterations

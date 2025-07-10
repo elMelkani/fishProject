@@ -4,28 +4,30 @@ import matplotlib.pyplot as plt
 from scipy.interpolate import griddata
 import matplotlib.colors as colors
 
-# No kk dependent terms
 # No boundary dynamics
 # Only two boundary conditions: v_r zero at inner and outer radius
-
 dtype = np.complex128
 dealias = 1
-Nr = 512
-rInner = 2.0
-rOuter = 4.0
-tStep = 2e-4
-T = 8000*tStep
+Nr = 256
+rInner = 3.0
+rOuter = 20.0
+tStep = 2e-3
+steps = 1200
+T = steps*tStep
 
-sigma = 0.5 # Noise amplitude
+sigma = 1.5 # Noise amplitude
 lamda = 0.7  # Toner Tu coefficient
-v1 = 5.0  # Compressibility coefficient
-v0 = 1.0  # Mean speed
-alpha = 2.0 # Self-propulsion coefficient
-kk = 0.002 # Shear viscosity coefficient
-rho0 = 5.0 # Mean density
+zeta = 5.0  # Compressibility coefficient
+v0 = 3.0  # Mean speed
+alpha = 8.0 # Self-propulsion coefficient
+kk = 0.01 # Shear viscosity coefficient
+rho0 = lamda*v0*v0/zeta # Mean density
+a = 1
 
-modeNumber = 3
+modeNumber = 10
 q = modeNumber*2*np.pi
+
+system = '2BC'
 
 # Bases and Domain
 r = d3.Coordinate('r')
@@ -33,41 +35,77 @@ dist = d3.Distributor(r, dtype=dtype)
 rBasis = d3.Chebyshev(r, size=Nr, bounds=(rInner,rOuter), dealias=dealias)
 rCoord = dist.local_grids(rBasis)[0]
 
-delrho = dist.Field(name='delrho', bases = rBasis)
-delvR = dist.Field(name='delvR', bases = rBasis)
-delvTheta = dist.Field(name='delvTheta', bases = rBasis)
-noiseR = dist.Field(name='noiseR', bases = rBasis)
-noiseTheta = dist.Field(name='noiseTheta', bases = rBasis)
+rho = dist.Field(name='rho', bases = rBasis)
+vR = dist.Field(name='vR', bases = rBasis)
+vPhi = dist.Field(name='vPhi', bases = rBasis)
+nR = dist.Field(name='nR', bases = rBasis)
+nPhi = dist.Field(name='nPhi', bases = rBasis)
 
-reciprocal = dist.Field(name='reciprocal', bases = rBasis)
-reciprocal['g'] = 1/rCoord
+reci = dist.Field(name='reci', bases = rBasis)
+reci['g'] = 1/rCoord
 logR = dist.Field(name='logR', bases = rBasis)
-logR['g'] = np.log(rCoord/rInner)
+logR['g'] = np.log(rCoord/a)
 
-tau1 = dist.Field(name='tau1')  # Tau field for r
-tau2 = dist.Field(name='tau2')  # Tau field for n
-
-dtheta = lambda A: 1j*q*A
+dPhi = lambda A: 1j*q*A
 dr = lambda A: d3.Differentiate(A, r)
+laplac = lambda A: reci*reci*dPhi(dPhi(A)) + reci*dr(A) + dr(dr(A)) #this is the scalar Laplacian
 liftBasis = rBasis.derivative_basis(1)
 lift = lambda A, n: d3.Lift(A, liftBasis, n)
 
-problem = d3.IVP([delrho, delvR, delvTheta, tau1, tau2], namespace=locals())
+eqns = []
+rho_NoD = 0
+bc_vRAtOuter = "vR(r=rOuter) = 0"
+if system == 'goodStable':
+    nBC = 4
+    eqns.append("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR + reci*dPhi(vPhi)) + lift(tau2,-1) = 0")
+    eqns.append("dt(vR) + lamda*v0*reci*(dPhi(vR) - 2*vPhi) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR - 2*reci**2*dPhi(vPhi)) + lift(tau1,-1) = nR") #
+    eqns.append("dt(vPhi) + lamda*v0*reci*(dPhi(vPhi) + vR) + 2*alpha*v0*v0*vPhi + zeta*reci*dPhi(rho) -kk*(laplac(vPhi) - reci**2*vPhi + 2*reci**2*dPhi(vR)) + lift(tau3,-1) + lift(tau4, -2) = -kk*v0*reci**2 + nPhi")
 
-problem.add_equation("v1*dt(delrho) + v1*v0*reciprocal*dtheta(delrho) + (v0*rho0*lamda)*delvR*reciprocal + v0*rho0*lamda*logR*(delvR*reciprocal + dr(delvR) + reciprocal*dtheta(delvTheta)) + lift(tau2,-1) = 0")
-problem.add_equation("dt(delvR) + lamda*reciprocal*dtheta(delvR) - 2*lamda*reciprocal*delvTheta + (v1/rho0)*dr(delrho) - kk*dr(dr(delvR)) - kk*reciprocal*dr(delvR) + lift(tau1,-1) = noiseR")
-problem.add_equation("dt(delvTheta) + lamda*reciprocal*dtheta(delvTheta) + lamda*reciprocal*delvR + 2*alpha*delvTheta + (v1/rho0)*reciprocal*dtheta(delrho) = noiseTheta")
+    eqns.append("vR(r=rInner) = 0")
+    eqns.append("vPhi(r=rInner) = 0")
+    eqns.append(bc_vRAtOuter)
+    eqns.append("vPhi(r=rOuter) = 0")
 
-problem.add_equation("delvR(r=rInner) = 0")
-problem.add_equation("delvR(r=rOuter) = 0")
+elif system == 'other':
+    nBC = 4
+    eqns.append("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR + reci*dPhi(vPhi)) + lift(tau2,-1) = 0")
+    eqns.append("dt(vR) + lamda*v0*reci*(dPhi(vR) - 2*vPhi) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR - 2*reci**2*dPhi(vPhi)) + lift(tau1,-1) = nR") #
+    eqns.append("dt(vPhi) + lamda*v0*reci*(dPhi(vPhi) + vR) + 2*alpha*v0*v0*vPhi + zeta*reci*dPhi(rho) -kk*(laplac(vPhi) - reci**2*vPhi + 2*reci**2*dPhi(vR)) + lift(tau3,-1) + lift(tau4, -2) = -kk*v0*reci**2 + nPhi")
+
+    eqns.append("vR(r=rInner) = 0")
+    eqns.append("dr(rho)(r=rInner) = 0")
+    eqns.append("dr(rho)(r=rOuter) = 0")
+    eqns.append("vPhi(r=rOuter) = 0")
+
+elif system == '2BC':
+    nBC = 4
+    eqns.append("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR + reci*dPhi(vPhi)) + lift(tau2,-1)= 0")
+    eqns.append("dt(vR) + lamda*v0*reci*(dPhi(vR) - 2*vPhi) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR - 2*reci**2*dPhi(vPhi)) + lift(tau1,-1) = nR") #
+    eqns.append("dt(vPhi) + lamda*v0*reci*(dPhi(vPhi) + vR) + 2*alpha*v0*v0*vPhi + zeta*reci*dPhi(rho) -kk*(laplac(vPhi) - reci**2*vPhi + 2*reci**2*dPhi(vR)) + lift(tau3,-1) + lift(tau4, -2)= -kk*v0*reci**2 + nPhi")
+
+    eqns.append("vR(r=rInner) = 0")
+    eqns.append("rho(r=rInner) = 0")
+    eqns.append("vPhi(r=rInner) = 0")
+    eqns.append(bc_vRAtOuter)
+
+taus = []
+for i in range(1, nBC + 1):
+    tau = dist.Field(name=f'tau{i}')
+    taus.append(tau)
+
+problem = d3.IVP([rho, vR, vPhi] + taus, namespace=locals())
+for eqn in eqns:
+    problem.add_equation(eqn)
 
 solver = problem.build_solver(d3.SBDF2)
 solver.stop_sim_time = T
 
 # Initial condition: Gaussian blob near inner boundary
-delrho['g'] = 0.09*np.random.randn(*delrho['g'].shape)  # Add some noise
-delvR['g'] = 0.1*np.random.randn(*delvR['g'].shape)
-delvTheta['g'] = 0.0*np.random.randn(*delvTheta['g'].shape)  # Initialize delvTheta to zero
+mat = np.random.randn(*rho['g'].shape)
+rCenter = (rInner + rOuter)/2
+rho['g'] = 0.0*np.random.randn(*rho['g'].shape) + 0.0*np.exp(-(rCoord - rCenter)**2/0.1)  # Add some noise
+vR['g'] = 0.0*np.random.randn(*vR['g'].shape)
+vPhi['g'] = 0.0*np.random.randn(*vPhi['g'].shape)  # Initialize delvTheta to zero
 
 row = 3
 col = 3
@@ -80,19 +118,18 @@ tList = []
 
 while solver.proceed:
     # Update the forcing term at each timestep
-    noiseR['g'] = sigma*np.sqrt(tStep)*(np.random.randn(Nr)+1j*np.random.randn(Nr))
-    noiseTheta['g'] = sigma*np.sqrt(tStep)*(np.random.randn(Nr)+1j*np.random.randn(Nr))
+    nR['g'] = sigma*np.sqrt(tStep)*(np.random.randn(Nr)+1j*np.random.randn(Nr))
+    nPhi['g'] = sigma*np.sqrt(tStep)*(np.random.randn(Nr)+1j*np.random.randn(Nr))
 
     solver.step(tStep)
     tList.append(solver.sim_time)
-    delrhoList.append(delrho['g'].copy())
-    delvRList.append(delvR['g'].copy())
-    delvThetaList.append(delvTheta['g'].copy())
+    delrhoList.append(rho['g'].copy())
+    delvRList.append(vR['g'].copy())
+    delvThetaList.append(vPhi['g'].copy())
 
 delvRList = np.array(delvRList)  # Shape: (num_time_steps, num_x_points)
 delrhoList = np.array(delrhoList)  # Shape: (num_time_steps, num_x_points)
 delvThetaList = np.array(delvThetaList)
-
 
 boolPlotComponents = True
 if boolPlotComponents:
@@ -100,16 +137,20 @@ if boolPlotComponents:
     labelType = ['Re', 'Im']
     fieldList = [delrhoList, delvRList, delvThetaList]
     toSkip = 0
-    stride = 10
+    toPlot = 1000
+    if steps > 5000:
+        stride = steps//toPlot
+    else:
+        stride = 1
 
-    fig, axes = plt.subplots(2, 3, figsize = (18, 6), constrained_layout=True)
+    fig, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout=True)
     for row, temp in enumerate(axes):
         for col, ax in enumerate(temp):
             field = fieldList[col][toSkip:].real if row == 0 else fieldList[col][toSkip:].imag
             c = ax.pcolormesh(rCoord, tList[toSkip:][::stride], field[::stride], norm=colors.CenteredNorm(), shading='auto', cmap='RdBu_r')  # Plot for n(x,t) #cmap='inferno' RdBu_r
             plt.colorbar(c, ax=ax)
             ax.set_ylabel('t')
-            ax.set_xlabel(f'{labelType[row]} {labels[col]}')
+            ax.set_xlabel(f'{labelType[row]} {labels[col]} ($q = 2\\pi\\times${modeNumber})')
     plt.show()
 
 if not boolPlotComponents:
@@ -138,7 +179,7 @@ if not boolPlotComponents:
             tPlotList.append(t)
             counter += 1
 
-    fig, axes = plt.subplots(row, col, figsize=(12, 12), subplot_kw={'projection': 'polar'}, constrained_layout=True)
+    fig, axes = plt.subplots(row, col, figsize=(10, 10), subplot_kw={'projection': 'polar'}, constrained_layout=True)
     fig.suptitle(f"Density perturbation $\\delta \\rho$ in annulus at different times (T={T:.2f})", fontsize=16)
     vmin = min(np.min(f) for f in delrhoPlotList)
     vmax = max(np.max(f) for f in delrhoPlotList)
@@ -161,6 +202,12 @@ if not boolPlotComponents:
 
         delv_r, delv_theta = delvRPlotList[i], delvThetaPlotList[i] +0.0*np.ones_like(delvThetaPlotList[i])  # Add a small offset to avoid zero vectors
         speed = np.sqrt(delv_r**2 + delv_theta**2)
+        U = delv_r * np.cos(Theta) - delv_theta * np.sin(Theta)  # x-component
+        V = delv_r * np.sin(Theta) + delv_theta * np.cos(Theta)  # y-component
+
+        # Plot vector field (use slicing if too dense)
+        stride = (slice(None, None, 8), slice(None, None, 8))  # adjust to reduce arrow count
+        # q = ax.quiver(Theta[stride], R[stride], U[stride], V[stride], scale=0.4, color='black')
         if speed.max() > 0.1 and False:
             U = delv_r * np.cos(Theta) - delv_theta * np.sin(Theta)
             V = delv_r * np.sin(Theta) + delv_theta * np.cos(Theta)
@@ -179,34 +226,6 @@ if not boolPlotComponents:
             ax.streamplot(Xg, Yg, Ug, Vg, color='black', minlength=0.1, density=1.6, integration_direction='both')
             ax.set_aspect('equal')
 
-    # fig.colorbar(pcm_list[0], ax=axes, orientation='vertical', shrink=0.6)
+    fig.colorbar(pcm_list[0], ax=axes, orientation='vertical', shrink=0.6)
 
     plt.show()
-
-
-# fig, axes = plt.subplots(row, col, figsize=(12, 12), subplot_kw={'projection': 'polar'}, constrained_layout=True)
-# fig.suptitle(f"Density perturbation $\\delta \\rho$ in annulus at different times (T={T:.2f})", fontsize=16)
-# vmin = min(np.min(f) for f in delrhoList)
-# vmax = max(np.max(f) for f in delrhoList)
-# pcm_list = []
-# for i, ax in enumerate(axes.flatten()):
-#     pcm = ax.pcolormesh(Theta, R, delrhoList[i], shading='auto', cmap='viridis', vmin=vmin, vmax=vmax)
-#     pcm_list.append(pcm)
-#     ax.set_xticklabels([]) # hide theta labels
-#     ax.set_yticklabels([]) # hide r labels
-#     ax.set_xlabel(f"$\\delta \\rho$ (t={tList[i]:.2f})")
-
-#     delv_r, delv_phi = (delvList[i])[:,:,0], (delvList[i])[:,:,1]
-#     X = R * np.cos(Theta)
-#     Y = R * np.sin(Theta)
-
-#     U = delv_r * np.cos(Theta) - delv_phi * np.sin(Theta)  # x-component
-#     V = delv_r * np.sin(Theta) + delv_phi * np.cos(Theta)  # y-component
-
-#     # Plot vector field (use slicing if too dense)
-#     stride = (slice(None, None, 4), slice(None, None, 4))  # adjust to reduce arrow count
-
-#     q = ax.quiver(X[stride], Y[stride], U[stride], V[stride], scale=5000, color='black')
-
-# fig.colorbar(pcm_list[0], ax=axes, orientation='vertical', shrink=0.6)
-# plt.show()

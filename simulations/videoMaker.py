@@ -109,10 +109,10 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 200, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = '3JulyRect'
+newF = '8JulyRect'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 seed = 2
-seeds = [0,1,2,3,4,5,6,7]
+seeds = [2,3,4]
 fileName = ""
 
 startIter = 0

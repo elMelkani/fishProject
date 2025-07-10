@@ -150,11 +150,11 @@ def makerOrderParameterPlot(order1, order2, order3, labels = ["Polarization", "M
 #     newPoints = numbaGetContour(nicePoints.astype(np.float32), Lx, cutoff)
 #     return newPoints, shapePercentage
 
-def getUpperBoundary2(pos, Lx, margin = 7):
+def getUpperBoundary(pos, Lx, margin = 7, alpha = 0.3):
     extras = pos[:,0] < margin
     posLeft = pos[extras] + np.array([Lx,0]).astype(np.float32)
     posFinal = np.concatenate((pos, posLeft))
-    totalShape = alphashape.alphashape(posFinal, alpha=0.3)
+    totalShape = alphashape.alphashape(posFinal, alpha)
 
     shapePercentage, indexMax = shapePercentageOrderParameter(totalShape)
     if indexMax is None: #single polygon detected
