@@ -105,7 +105,7 @@ class fishSimulationRect:
             self.orient = orient
 
             if self.boundaryDynamics:
-                contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 10, alpha = self.alphaParameter)
+                contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7, alpha = self.alphaParameter)
             else:
                 contourPoints = alphashape.alphashape(pos, alpha = self.alphaParameter) #of type shapely.Polygon
                 shapePercentage, _ = shapePercentageOrderParameter(contourPoints)

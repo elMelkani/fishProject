@@ -124,12 +124,12 @@ gamma = 4.
 
 qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.035, 0.05, 0.1, 0.2])
 # qs = np.array([0.001])
-omValues = 130
+omValues = 10 #130
 
-compareMathematica = True
-makeDispersionPlot = True
-makePowerPlot = True
-loadEnsemble = True
+compareMathematica = False
+makeDispersionPlot = False
+makePowerPlot = False
+loadEnsemble = False
 saveEnsemble = False
 plotEnsemble = False
 

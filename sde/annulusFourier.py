@@ -1,18 +1,25 @@
+from operator import eq
 import numpy as np
 import dedalus.public as d3
 import matplotlib.pyplot as plt
 from scipy.interpolate import griddata
 import matplotlib.colors as colors
+    
+def eqn(lhs, rhs, tauIndices = [], tauLifts = []):
+    string = ""
+    for i, tau in enumerate(tauIndices):
+        string += f" + lift(tau{tau}, {tauLifts[i]})"
+    string += f" = {rhs}"
+    string = lhs + string
+    return string
 
-# No boundary dynamics
-# Only two boundary conditions: v_r zero at inner and outer radius
 dtype = np.complex128
 dealias = 1
 Nr = 256
 rInner = 3.0
 rOuter = 20.0
 tStep = 2e-3
-steps = 1200
+steps = 2200
 T = steps*tStep
 
 sigma = 1.5 # Noise amplitude
@@ -24,10 +31,10 @@ kk = 0.01 # Shear viscosity coefficient
 rho0 = lamda*v0*v0/zeta # Mean density
 a = 1
 
-modeNumber = 10
+modeNumber = 100
 q = modeNumber*2*np.pi
 
-system = '2BC'
+system = 'fluctuatingBC'
 
 # Bases and Domain
 r = d3.Coordinate('r')
@@ -53,13 +60,15 @@ liftBasis = rBasis.derivative_basis(1)
 lift = lambda A, n: d3.Lift(A, liftBasis, n)
 
 eqns = []
-rho_NoD = 0
+bk_rho_LHS, bk_rho_RHS = "dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR + reci*dPhi(vPhi))", "0"
+bk_vR_LHS, bk_vR_RHS = "dt(vR) + lamda*v0*reci*(dPhi(vR) - 2*vPhi) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR - 2*reci**2*dPhi(vPhi))", "nR"
+bk_vPhi_LHS, bk_vPhi_RHS = "dt(vPhi) + lamda*v0*reci*(dPhi(vPhi) + vR) + 2*alpha*v0*v0*vPhi + zeta*reci*dPhi(rho) -kk*(laplac(vPhi) - reci**2*vPhi + 2*reci**2*dPhi(vR))", "-kk*v0*reci**2 + nPhi"
 bc_vRAtOuter = "vR(r=rOuter) = 0"
 if system == 'goodStable':
     nBC = 4
-    eqns.append("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR + reci*dPhi(vPhi)) + lift(tau2,-1) = 0")
-    eqns.append("dt(vR) + lamda*v0*reci*(dPhi(vR) - 2*vPhi) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR - 2*reci**2*dPhi(vPhi)) + lift(tau1,-1) = nR") #
-    eqns.append("dt(vPhi) + lamda*v0*reci*(dPhi(vPhi) + vR) + 2*alpha*v0*v0*vPhi + zeta*reci*dPhi(rho) -kk*(laplac(vPhi) - reci**2*vPhi + 2*reci**2*dPhi(vR)) + lift(tau3,-1) + lift(tau4, -2) = -kk*v0*reci**2 + nPhi")
+    eqns.append(eqn(bk_rho_LHS, bk_rho_RHS, [1], [-1]))
+    eqns.append(eqn(bk_vR_LHS, bk_vR_RHS, [2], [-1]))
+    eqns.append(eqn(bk_vPhi_LHS, bk_vPhi_RHS, [3, 4], [-1, -2]))
 
     eqns.append("vR(r=rInner) = 0")
     eqns.append("vPhi(r=rInner) = 0")
@@ -69,7 +78,7 @@ if system == 'goodStable':
 elif system == 'other':
     nBC = 4
     eqns.append("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR + reci*dPhi(vPhi)) + lift(tau2,-1) = 0")
-    eqns.append("dt(vR) + lamda*v0*reci*(dPhi(vR) - 2*vPhi) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR - 2*reci**2*dPhi(vPhi)) + lift(tau1,-1) = nR") #
+    eqns.append(eqn(bk_vR_LHS, bk_vR_RHS, [1], [-1]))
     eqns.append("dt(vPhi) + lamda*v0*reci*(dPhi(vPhi) + vR) + 2*alpha*v0*v0*vPhi + zeta*reci*dPhi(rho) -kk*(laplac(vPhi) - reci**2*vPhi + 2*reci**2*dPhi(vR)) + lift(tau3,-1) + lift(tau4, -2) = -kk*v0*reci**2 + nPhi")
 
     eqns.append("vR(r=rInner) = 0")
@@ -77,16 +86,28 @@ elif system == 'other':
     eqns.append("dr(rho)(r=rOuter) = 0")
     eqns.append("vPhi(r=rOuter) = 0")
 
-elif system == '2BC':
+elif system == '2BC': # doesn't work
     nBC = 4
     eqns.append("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR + reci*dPhi(vPhi)) + lift(tau2,-1)= 0")
-    eqns.append("dt(vR) + lamda*v0*reci*(dPhi(vR) - 2*vPhi) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR - 2*reci**2*dPhi(vPhi)) + lift(tau1,-1) = nR") #
+    eqns.append(eqn(bk_vR_LHS, bk_vR_RHS, [1], [-1]))
     eqns.append("dt(vPhi) + lamda*v0*reci*(dPhi(vPhi) + vR) + 2*alpha*v0*v0*vPhi + zeta*reci*dPhi(rho) -kk*(laplac(vPhi) - reci**2*vPhi + 2*reci**2*dPhi(vR)) + lift(tau3,-1) + lift(tau4, -2)= -kk*v0*reci**2 + nPhi")
 
     eqns.append("vR(r=rInner) = 0")
     eqns.append("rho(r=rInner) = 0")
     eqns.append("vPhi(r=rInner) = 0")
     eqns.append(bc_vRAtOuter)
+
+elif system == 'fluctuatingBC':
+    nBC = 4
+    S = 0.02*q
+    eqns.append(eqn(bk_rho_LHS, bk_rho_RHS, [1], [-1]))
+    eqns.append(eqn(bk_vR_LHS, bk_vR_RHS, [2], [-1]))
+    eqns.append(eqn(bk_vPhi_LHS, bk_vPhi_RHS, [3, 4], [-1, -2]))
+
+    eqns.append("dt(rho(r=rOuter)) +v0*dPhi(rho)(r=rOuter) - v0*S*vR(r=rOuter) = 0")
+    eqns.append("vR(r=rInner) = 0")
+    eqns.append("vPhi(r=rInner) = 0")
+    eqns.append("vPhi(r=rOuter) = 0")
 
 taus = []
 for i in range(1, nBC + 1):
@@ -103,7 +124,7 @@ solver.stop_sim_time = T
 # Initial condition: Gaussian blob near inner boundary
 mat = np.random.randn(*rho['g'].shape)
 rCenter = (rInner + rOuter)/2
-rho['g'] = 0.0*np.random.randn(*rho['g'].shape) + 0.0*np.exp(-(rCoord - rCenter)**2/0.1)  # Add some noise
+rho['g'] = 0.0*np.random.randn(*rho['g'].shape) + 0.01*np.exp(-(rCoord - rCenter)**2/0.1)  # Add some noise
 vR['g'] = 0.0*np.random.randn(*vR['g'].shape)
 vPhi['g'] = 0.0*np.random.randn(*vPhi['g'].shape)  # Initialize delvTheta to zero
 

@@ -163,10 +163,10 @@ def getUpperBoundary(pos, Lx, margin = 7, alpha = 0.3):
         shape = totalShape.geoms[indexMax]
     shapeCounterClockwise = orient(shape, sign = +1.0)  # Ensures counter-clockwise orientation
     shape_x, shape_y = shapeCounterClockwise.exterior.coords.xy
-    cutoff = list(shapeCounterClockwise.centroid.coords[0])[1] # get y coordinate of centroid
+    centroid = list(shapeCounterClockwise.centroid.coords[0])[1] # get y coordinate of centroid
     
     nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
-    newPoints = numbaGetContour2(nicePoints.astype(np.float32), Lx, cutoff)
+    newPoints = numbaGetContour2(nicePoints.astype(np.float32), Lx, cutoff = 2*centroid/3)
     return newPoints, shapePercentage
 
 @njit
@@ -197,7 +197,7 @@ def numbaGetContour2(nicePoints, Lx, cutoff = 10):
         counter +=1
         if counter > tot:
             # print(f'Couldnt find min dist is {minDist:.2e}')
-            print('Couldnt find min dist')
+            print('Couldnt find upper boundary, returning full contour.')
             return masked
 
     if lastIndex > firstIndex:

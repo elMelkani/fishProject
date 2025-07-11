@@ -6,6 +6,7 @@ import os
 import pickle
 import seaborn as sns
 import matplotlib.colors as mcolors
+from tqdm import tqdm
 
 import init_phycalc
 from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
@@ -32,7 +33,7 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
         figSize = (10*Lx/Ly, 10)
     else:
         figSize = (10, 10*Ly/Lx)
-    fig, ax= plt.subplots(layout="constrained", figsize = figSize)
+    fig, ax= plt.subplots(constrained_layout=True, figsize = figSize)
     ax.set_xlim([0, Lx])
     ax.set_ylim([0, Ly])
     ax.set_title(f"N={N}, $v_0=${v0:.2f}, $\\Delta r_o=${ro - rr:.1f}, $\\Delta r_a=${ra - ro:.2f}, $\\sigma=${sigma:.2f}, $\\omega=${omega*180/np.pi:.1f}, $\\alpha=${alpha*180/np.pi:.1f}")
@@ -54,9 +55,12 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
             circAll.append(ax.add_artist(circ))
     if showInteractionZones:
         N2 = 1
+        circRep = []
         circAtt = []
         circOri = []
         for i in range(N2):
+            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), rr, facecolor=mcolors.to_rgba('red', alpha=0.2), edgecolor=mcolors.to_rgba('red', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
+            circRep.append(ax.add_artist(circ))
             circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ra, facecolor=mcolors.to_rgba('green', alpha=0.2), edgecolor=mcolors.to_rgba('green', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
             circAtt.append(ax.add_patch(circ))
             circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ro, facecolor=mcolors.to_rgba('blue', alpha=0.2), edgecolor=mcolors.to_rgba('blue', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
@@ -66,16 +70,17 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
         pass
 
     def animate(i):
-        if i % 10 == 0:  # Print every 10th iteration
-            print(i)
         animationTuple = ()
         orient = orients[startIter + i]
         pos = poss[startIter + i]  # Use the positions from the current iteration
         cos, sin= np.cos(orient), np.sin(orient)
 
         if kinematicInfo:
-            pol = polarizationOrderParameter(pos, orient)
-            time_text.set_text(f"Iter: {i}, Pol: {pol:.2f}")
+            meanPol = np.mean(np.exp(1j*orient))
+            # time_text.set_text(f"Iter: {i}, Pol: {pol:.2f}, Shape %: {shapePercentage:.2f}")
+            time_text.set_text(f"Iter: {i}, $P_x$: {meanPol.real:.2f}, $P_y$: {meanPol.imag:.2f}")
+            # pol = polarizationOrderParameter(pos, orient)
+            # time_text.set_text(f"Iter: {i}, Pol: {pol:.2f}")
         else:
             time_text.set_text(f"Iter: {i}")
         animationTuple = animationTuple + (time_text,)
@@ -97,26 +102,27 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
         
         if showInteractionZones:
             for j in range(N2):
+                circRep[j].center = pos[j,0], pos[j,1]
                 circOri[j].center = pos[j,0], pos[j,1]
                 circAtt[j].center = pos[j,0], pos[j,1]
             animationTuple += tuple(circOri + circAtt)
 
         return animationTuple
 
-    # anim = FuncAnimation(fig, animate, np.arange(1, videoIters), interval = 0.5, blit = True, frames=::2) #skip every other frames
-    anim = FuncAnimation(fig, animate, np.arange(endIter - startIter), interval = 0.5, blit = True)
+    iterator = tqdm(np.arange(startIter, endIter - startIter, plotEvery), ascii=True)
+    anim = FuncAnimation(fig, animate, iterator, interval = 0.5, blit = True)
 
-    anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 200, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
+    anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 1000, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = '8JulyRect'
+newF = '10JulyRect'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
-seed = 2
-seeds = [2,3,4]
+seeds = [0]
 fileName = ""
 
 startIter = 0
 endIter = 50000
+plotEvery = 10 #plot every nth iteration
 
 params = loadDictFromCSV(f"{folder}/params.csv")
 
@@ -145,4 +151,4 @@ for seed in seeds:
 
     endIter = min(endIter, poss.shape[0])  # Ensure we don't exceed the number of iterations available
 
-    makeVideo(fishObject = "quiver", kinematicInfo = False, showShapes = True, showInteractionZones = True)
+    makeVideo(fishObject = "quiver", kinematicInfo = True, showShapes = True, showInteractionZones = True)
