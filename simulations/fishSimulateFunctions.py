@@ -25,17 +25,6 @@ def millingOrderParameter(centeredPos, orient): #centeredPos is the position of 
     return np.abs(np.mean(crossProducts))
 
 def shapePercentageOrderParameter(shape):
-    # if shape.geom_type == 'MultiPolygon': #two polygons detected, normally type is 'Polygon'
-    #     areaTotal = 0
-    #     areaMax = 0
-    #     for polyIndex, polygon in enumerate(shape.geoms):
-    #         if polygon.area > areaMax:
-    #             areaMax = polygon.area
-    #         areaTotal += polygon.area
-    #     shapePercentage = areaMax/areaTotal
-    # else: #single shape so all area is 100% in it.
-    #     shapePercentage = 1.0
-    # return shapePercentage
     if shape.geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
         areaTotal = 0
         indexMax = 0
@@ -166,11 +155,11 @@ def getUpperBoundary(pos, Lx, margin = 7, alpha = 0.3):
     centroid = list(shapeCounterClockwise.centroid.coords[0])[1] # get y coordinate of centroid
     
     nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
-    newPoints = numbaGetContour2(nicePoints.astype(np.float32), Lx, cutoff = 2*centroid/3)
+    newPoints = numbaGetContour(nicePoints.astype(np.float32), Lx, cutoff = 2*centroid/3)
     return newPoints, shapePercentage
 
 @njit
-def numbaGetContour2(nicePoints, Lx, cutoff = 10):
+def numbaGetContour(nicePoints, Lx, cutoff = 10):
     mask = nicePoints[:,1] > cutoff
     masked = nicePoints[mask]
     tot = len(masked)
@@ -205,3 +194,7 @@ def numbaGetContour2(nicePoints, Lx, cutoff = 10):
     else: # it went through zero
         newPoints = np.concatenate((masked[firstIndex:tot], masked[0:lastIndex + 1]))
     return newPoints
+
+def checkUpperBoundary(points, Lx):
+    good = (np.abs(points[0][0] - Lx - points[-1][0]) < 1e-3) # if first and last points are close, then its a good boundary
+    return good

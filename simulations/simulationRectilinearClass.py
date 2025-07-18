@@ -6,7 +6,7 @@ import numpy as np
 from tqdm import tqdm
 import alphashape
 
-from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, getUpperBoundary, shapePercentageOrderParameter
+from fishSimulateFunctions import normalizeAngle, getUpperBoundary, shapePercentageOrderParameter, checkUpperBoundary
 from cellListLogic import findNeighbours
 
 """
@@ -106,6 +106,9 @@ class fishSimulationRect:
 
             if self.boundaryDynamics:
                 contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7, alpha = self.alphaParameter)
+                if not checkUpperBoundary(contourPoints, self.Lx): # if boundary detection failed
+                    print(f's{self.seed} iter{i}: upper boundary failed to be detected, trying alpha 0.1')
+                    contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7, alpha = 0.1)
             else:
                 contourPoints = alphashape.alphashape(pos, alpha = self.alphaParameter) #of type shapely.Polygon
                 shapePercentage, _ = shapePercentageOrderParameter(contourPoints)

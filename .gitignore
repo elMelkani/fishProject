@@ -10,6 +10,7 @@
 sde/BVP/*
 sde/saves/*
 simulations/saves/*
+simulations/savesRect/*
 other/*
 presentations/*
 
