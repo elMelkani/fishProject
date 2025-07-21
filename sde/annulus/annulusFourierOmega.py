@@ -1,27 +1,18 @@
 import numpy as np
-
-# import logging
-# logger = logging.getLogger(__name__)
-# logging.basicConfig(filename='example.log', encoding='utf-8', level=logging.DEBUG)
-# logger.debug('This message should go to the log file')
-# logger.info('So should this')
-# logger.warning('And this, too')
-# logger.error('And non-ASCII stuff, too, like Øresund and Malmö')
-
 import dedalus.public as d3
 from multiprocessing import Pool
 import matplotlib.pyplot as plt
+import os
+import pickle
+from tqdm import tqdm
 
 import init_phycalc
-from fishTools.fileManagement import remoteBool
+from fishTools.fileManagement import remoteBool, REPO_PATH, createFolder
 
-from dedalus.tools.config import config
-config['logging']['stdout_level'] = 'warning'
-config['logging']['filename'] = 'dedalus.log' 
-config['logging']['file_level'] = 'info'
-# config.logging.level = 'DEBUG'           # Console level
-# config.logging.filename = 'dedalus.log'    # Log file
-# config.logging.file_level = 'INFO'         # File logging level
+# from dedalus.tools.config import config
+# config['logging']['stdout_level'] = 'warning'
+# config['logging']['filename'] = 'dedalus.log' 
+# config['logging']['file_level'] = 'info'
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
 
@@ -91,7 +82,7 @@ def computeFields(params): #computes with new bc
 
 dtype = np.complex128
 dealias = 1
-Nr = 1024
+Nr = 2**11
 
 saveFile = False
 if remoteBool:
@@ -136,40 +127,64 @@ sqd = np.sqrt(4*v0*v1*beta**2 + (lamda*v0-v0)**2)
 om1P = (v0+lamda*v0+sqd)/2
 om1N = (v0+lamda*v0-sqd)/2
 
+qy1 = 0 + gamma
+
+print(f"penetration depth is {1/(qy1*q*q):.2f}")
+print(f"Frequencies are {om1P*q + 1j*0*q*q:.4f} and {om1N*q + 1j*0*q*q:.4f}")
+
 plotEnsemble = False
 makeDispersionPlot = True
+makePowerPlot = False
+loadEnsemble = False
+saveEnsemble = True
+plotEnsemble = False
 
-omValues = 80
+newF = 'saves'
+folder = os.path.join(REPO_PATH, f"sde/annulus/{newF}/")
+createFolder(folder) #makes folder only if it does not already exist
+createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
+fileName = ""
+
+omValues = 70
 if __name__ == "__main__":
-    omegas = np.linspace(0.0, 0.1, omValues)
+    omegas = np.linspace(0.0, 0.08, omValues)
     if plotEnsemble:
-        fig, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout=True)
+        fig, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout = True)
         labels = [r'$\delta \rho$', r'$\delta v_r$', r'$\delta v_\theta$']
         labelType = ['Re', 'Im']
     elif makeDispersionPlot:
-            fig, ax = plt.subplots(tight_layout=True, figsize=(8.0, 4.5))
+            fig, ax = plt.subplots(constrained_layout = True, figsize = (8.0, 4.5))
             ax.set_title(rf"Spectral density plot: $q={q:.2f}$")
             ax.set_xlabel(r"$\omega$")
             ax.set_ylabel(r"$\langle |h(q,\omega)|^2 \rangle$")
-            # ax.axvline(om1P*q, color='gray', linestyle='--')
-            # ax.axvline(om1N*q, color='gray', linestyle='--')
-    for outerRadius in [200, 400, 800]:
+    for outerRadius in [9000, 18000]:
     # for outerRadius in [100]:
         modeNumber = int(outerRadius*q) 
         params = (outerRadius,)
         means = np.zeros(omValues)
-        for omIndex, omega in enumerate(omegas):
+        for omIndex, omega in tqdm(enumerate(omegas), total=len(omegas)):
             actuallyCompute = False
-            paramArray = [params]*numRealizations
-            for i in range(numRealizations):
-                paramArray[i] = paramArray[i] + (omega, i+1,) # append integers as the seed for pseudo random generators
-            # Create a pool of processes
-            with Pool(processes = nProcesses) as pool:
-                results = pool.map(computeFields, paramArray) # Map the function to the array elements
-            rCoords, rho_gs, vR_gs, vPhi_gs = zip(*results)
-            rCoord = rCoords[0]
-            fieldList = [rho_gs, vR_gs, vPhi_gs]
-            h_Ensemble = np.array([rg[-1] for rg in rho_gs])
+            if loadEnsemble:
+                try:
+                    with open(rf'{folder}ensemble/{fileName}_ensemble_q={q:.4f}_om={omega:.5f}.pkl', "rb") as f:
+                        h_Ensemble = pickle.load(f)
+                except FileNotFoundError:
+                    print(f"File not found for q={q:.4f} and omega={omega:.5f}, will compute ensemble")
+                    actuallyCompute = True
+                    continue
+            elif actuallyCompute or not loadEnsemble:
+                paramArray = [params]*numRealizations
+                for i in range(numRealizations):
+                    paramArray[i] = paramArray[i] + (omega, i+1,) # append integers as the seed for pseudo random generators
+                # Create a pool of processes
+                with Pool(processes = nProcesses) as pool:
+                    results = pool.map(computeFields, paramArray) # Map the function to the array elements
+                rCoords, rho_gs, vR_gs, vPhi_gs = zip(*results)
+                rCoord = rCoords[0]
+                fieldList = [rho_gs, vR_gs, vPhi_gs]
+                h_Ensemble = np.array([rg[-1] for rg in rho_gs])
+                if saveEnsemble:
+                    pickle.dump(h_Ensemble, open(rf'{folder}ensemble/{fileName}_q={q:.4f}_om={omega:.5f}_rOut={outerRadius}.pkl','wb'), protocol=4)
             correlationValue = np.mean(np.abs(h_Ensemble)**2, axis=0) # this is the physical quantity, averaged over the ensemble
             # correlationStd = np.std(np.abs(h_Ensemble)**2, axis=0) # this is the standard deviation; not sure what it means physically
             means[omIndex] = correlationValue

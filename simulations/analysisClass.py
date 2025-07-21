@@ -6,7 +6,8 @@ from scipy import fft, signal
 import plotly.graph_objects as go
 # from tqdm import tqdm
 
-import fishTools.init_phycalc
+# import fishTools.init_phycalc
+import init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation
 from fishTools.fitting import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear
 from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis, getParameterNames, plotParams2

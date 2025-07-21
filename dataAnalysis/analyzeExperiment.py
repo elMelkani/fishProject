@@ -7,6 +7,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 # import shutil # for delet
 
+
+
+
 import init_phycalc
 from simulations.analysisClass import shapeAnalysis
 from fishTools.fileManagement import SHARED_PATH, createFolder
@@ -129,7 +132,7 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
     np.save(f'{whereToSave}fit.npy', shapeObject.prepareFitDict())
     print(f"Saved fit data to {whereToSave}.")
 
-particular = {'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 13, 'Version': 0}
+particular = {'Year': 2025, 'Month': "March", 'Day': 1, 'Number': 13, 'Version': 0}
 doForAll = False # Set to False to only do the particular one
 mode = 'normalizedDoubleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 whichContour = 'backgrounded' # Options: 'raw', 'backgrounded'

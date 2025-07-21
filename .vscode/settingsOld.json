@@ -1,0 +1,6 @@
+{
+	"python.envFile": "/Volumes/Home Bartololab3/fishProject/.env",
+	"python.analysis.extraPaths": ["/Volumes/Home Bartololab3/fishProject"],
+	"python.terminal.activateEnvironment": true
+	
+}

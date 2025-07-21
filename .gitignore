@@ -9,6 +9,9 @@
 # folders:
 sde/BVP/*
 sde/saves/*
+sde/annulus/logs/*
+sde/annulus/saves/*
+sde/annulus/*.png
 simulations/saves/*
 simulations/savesRect/*
 other/*
