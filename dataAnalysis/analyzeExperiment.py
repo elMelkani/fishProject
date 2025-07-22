@@ -7,9 +7,6 @@ import pandas as pd
 import matplotlib.pyplot as plt
 # import shutil # for delet
 
-
-
-
 import init_phycalc
 from simulations.analysisClass import shapeAnalysis
 from fishTools.fileManagement import SHARED_PATH, createFolder
@@ -78,7 +75,7 @@ def getShapeObject(eventX, gsd, isClockwise):
     shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60)
     shapeObject.GSD = gsd # gsd = 0.01m per pixel
     shapeObject.isClockwise = isClockwise # True means clockwise, False means counter-clockwise
-    shapeObject.prepareForPlot()
+    shapeObject.characteristicString = f" [$\\langle r_0 \\rangle = {shapeObject.meanRadius * shapeObject.GSD:.2f}$ m, $T = {int(shapeObject.tSequence[-1])}$ s]"
     return shapeObject, whereToSave
 
 def doAllAnalysis(shapeObject, whereToSave):

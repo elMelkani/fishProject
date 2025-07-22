@@ -105,7 +105,6 @@ def plotParams2(axes, qRange, fitParams, mode = 'doubleExp', **kwargs):
 
     for axInd, indicesForAxis in enumerate(bag):
         for paramInd in indicesForAxis:
-            print(f"Plotting {parameterNames[paramInd]} on axis {axInd}")
             axes.flat[axInd].scatter(qRange, fitParams[:,paramInd], label=parameterNames[paramInd])
 
     for k, val in kwargs.items():

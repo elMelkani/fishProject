@@ -132,7 +132,7 @@ for seed in seeds:
 
         shapeObject = shapeAnalysis(shapes = shapes, dt = 1) #the effective iterations will be deduced from the shape data
         shapeObject.isClockwise = False #set to False as a hack to get the right sign for the correlation coefficients
-        shapeObject.prepareForPlot()
+        shapeObject.characteristicString = f" [$\\langle r_0 \\rangle = {shapeObject.meanRadius:.2f}$, $T = {int(shapeObject.tSequence[-1])}$ iters]"
         shapeObject.computeCorrelations(modeMax)
     
     print(f"With mean radius of {shapeObject.meanRadius:.2f}, we can calculate up to {int(np.pi*shapeObject.meanRadius)} modes")
