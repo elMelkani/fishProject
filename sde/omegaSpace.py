@@ -7,6 +7,9 @@ from multiprocessing import Pool
 import pickle
 import os
 
+import sys
+sys.path.append("/Volumes/Home Bartololab3/fishProject")
+
 import init_phycalc
 from fishTools.fileManagement import createFolder, writeRowsToCSV, REPO_PATH, remoteBool
 from fishTools.fitting import fitPowerLawLinear
@@ -53,19 +56,20 @@ def computeBC(params): #computes with new bc
     layerDiff = abs(rg[-1] - rg[-2])
     h = rg[-1]/S
 
-    # if plotEnsemble:
-        # y_plot = ybasis.global_grid(dist, scale=1).ravel()
-        # ng = n.allgather_data('g')
-        # rg = r.allgather_data('g')
-        # if dist.comm.rank == 0:
-        #     plt.figure(constrained_layout=True, figsize=(12, 8))
-        #     plt.plot(y_plot, ng.T.real, label = r"Re $\delta n(q, y, \omega)$")
-        #     plt.plot(y_plot, ng.T.imag, ':', label = r"Im $\delta n(q, y, \omega)$")
-        #     plt.plot(y_plot, rg.T.real, label = r"Re $\delta \rho(q, y, \omega)$")
-        #     plt.plot(y_plot, rg.T.imag, ':', label = r"Im $\delta \rho(q, y, \omega)$")
-        #     plt.legend()
-        #     plt.title(rf"BVP in Fourier space with $q={q}$ and $\omega = {omega}$")
-        #     plt.xlim(-Ly,0)
+    if plotEnsemble:
+        y_plot = ybasis.global_grid(dist, scale=1).ravel()
+        ng = n.allgather_data('g')
+        rg = r.allgather_data('g')
+        if dist.comm.rank == 0:
+            plt.figure(constrained_layout=True, figsize=(12, 8))
+            plt.plot(y_plot, ng.T.real, label = r"Re $\delta n(q, y, \omega)$")
+            plt.plot(y_plot, ng.T.imag, ':', label = r"Im $\delta n(q, y, \omega)$")
+            plt.plot(y_plot, rg.T.real, label = r"Re $\delta \rho(q, y, \omega)$")
+            plt.plot(y_plot, rg.T.imag, ':', label = r"Im $\delta \rho(q, y, \omega)$")
+            plt.legend()
+            plt.title(rf"BVP in Fourier space with $q={q}$ and $\omega = {omega}$")
+            plt.xlim(-Ly,0)
+        plt.show()
     return (h, layerDiff)
 
 def theoryCalcs():
@@ -123,7 +127,7 @@ beta = 0.741
 gamma = 4.
 
 qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.035, 0.05, 0.1, 0.2])
-# qs = np.array([0.001])
+qs = np.array([0.001])
 omValues = 10 #130
 
 compareMathematica = False
@@ -131,7 +135,7 @@ makeDispersionPlot = False
 makePowerPlot = False
 loadEnsemble = False
 saveEnsemble = False
-plotEnsemble = False
+plotEnsemble = True
 
 params = {
 "sigma": sigma,
@@ -157,6 +161,8 @@ if __name__ == "__main__":
         diff = abs(om1P - om1N)*q
         omegas = np.linspace(om1N*q - diff, om1P*q + diff, omValues)
         dOmega = omegas[1] - omegas[0]
+
+        omegas = [0.01]
 
         if makeDispersionPlot:
             fig, ax = plt.subplots(tight_layout=True, figsize=(8.0, 4.5))

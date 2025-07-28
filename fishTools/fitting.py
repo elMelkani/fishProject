@@ -75,7 +75,7 @@ def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleE
     elif mode == 'normalizedDoubleExp':
         constraint = ([-np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf)
     argsToPass = (newX, newY, mode)
-    result = least_squares(residuals, params0, args = argsToPass, bounds = constraint, method='trf')
+    result = least_squares(residualsForTimeCorrelation, params0, args = argsToPass, bounds = constraint, method='trf')
     return (result, i)
 
 def getFit(x, y, whichZero:int, pointsToKeep:int=5000, initParams = None, mode = 'doubleExp'):
@@ -142,7 +142,7 @@ def findNthZero(x, y, whichZero:int):
         if y[i]*y[i+1]<0: #change in sign
             count+=1
 
-def residuals(params, x, y, mode = 'doubleExp'):
+def residualsForTimeCorrelation(params, x, y, mode = 'doubleExp'):
     """
     Returns the residuals (errors) between given y points and computed y points based on mode used. Used for scipy least_squares.
 
@@ -238,3 +238,37 @@ def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = Fal
             print("Coefficient is negative, setting to zero")
             coef = 0
     return (coef, power)
+
+### for spectral density fitting
+
+def normalizedLorentzian(oms, om0, gamma):
+    result = gamma**2 / ((om0 - oms)**2 + gamma**2)
+    return result
+def normalizedLorentzianGeneral(oms, om0, n, gamma):
+    return gamma**2 / ((np.abs(om0 - oms)**n) + gamma**2)
+
+def eqnNormalizedLorentzianGeneral(om0, n, gamma):
+    return rf"$|\omega - {om0:.1e}|^{{{n:.2f}}} + {gamma:.1e}^2$"
+def eqnNormalizedLorentzian(om0, gamma):
+    return rf"$|\omega - {om0:.1e}|^2 + {gamma:.1e}^2$"
+
+def fitDispersion(x, y, params, func = 'normalizedLorentzianGeneral', diffBy = 'log'):
+    if func == 'normalizedLorentzian':
+        boundsToGive = ([-np.inf, 0], np.inf)
+    elif func == 'normalizedLorentzianGeneral':
+        boundsToGive = ([-np.inf, 0, 0], np.inf)
+    result = least_squares(residualsForDispersion, x0 = params, bounds = boundsToGive, args=(x, y, func, diffBy), method='trf')
+    return result.x, result.cost
+
+def residualsForDispersion(params, x, y, func = 'normalizedLorentzianGeneral', diffBy = 'log'):
+    if func == 'normalizedLorentzian':
+        # The parameters are om0, gamma
+        fittingFunctionValues = normalizedLorentzian(x, *params)
+    elif func == 'normalizedLorentzianGeneral':
+        # The parameters are om0, n, gamma
+        fittingFunctionValues = normalizedLorentzianGeneral(x, *params)
+    if diffBy == 'log':
+        diff = np.log(fittingFunctionValues) - np.log(y)
+    else:
+        diff = fittingFunctionValues - y #difference between y points and prediction
+    return diff

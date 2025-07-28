@@ -6,6 +6,9 @@ import os
 import pickle
 from tqdm import tqdm
 
+import sys
+sys.path.append("/Volumes/Home Bartololab3/fishProject")
+
 import init_phycalc
 from fishTools.fileManagement import remoteBool, REPO_PATH, createFolder
 
@@ -28,7 +31,7 @@ def computeFields(params): #computes with new bc
     rO, omega, seed = params
     np.random.seed(seed)
 
-    rInner = 3.0
+    rInner = 2000.0
     rOuter = rO
     sigma = 1.5 # Noise amplitude
 
@@ -82,9 +85,9 @@ def computeFields(params): #computes with new bc
 
 dtype = np.complex128
 dealias = 1
-Nr = 2**11
+Nr = 512
 
-saveFile = False
+saveFile = True
 if remoteBool:
     numRealizations = 60
     nProcesses = min(numRealizations, 30)
@@ -114,7 +117,7 @@ lamda = 0.7  # Toner Tu coefficient
 zeta = 5.0  # Compressibility coefficient
 v0 = 3.0  # Mean speed
 alpha = 8.0 # Self-propulsion coefficient
-kk = 0.01 # Shear viscosity coefficient
+kk = 0.0 #0.01 # Shear viscosity coefficient
 rho0 = lamda*v0*v0/zeta # Mean density
 a = 1
 
@@ -129,48 +132,52 @@ om1N = (v0+lamda*v0-sqd)/2
 
 qy1 = 0 + gamma
 
-print(f"penetration depth is {1/(qy1*q*q):.2f}")
-print(f"Frequencies are {om1P*q + 1j*0*q*q:.4f} and {om1N*q + 1j*0*q*q:.4f}")
 
-plotEnsemble = False
-makeDispersionPlot = True
-makePowerPlot = False
-loadEnsemble = False
-saveEnsemble = True
-plotEnsemble = False
-
-newF = 'saves'
-folder = os.path.join(REPO_PATH, f"sde/annulus/{newF}/")
-createFolder(folder) #makes folder only if it does not already exist
-createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
-fileName = ""
-
-omValues = 70
 if __name__ == "__main__":
+
+    makeDispersionPlot = True
+    makePowerPlot = False
+    loadEnsemble = False
+    saveEnsemble = False
+    plotEnsemble = True
+
+    newF = 'savesNoK'
+    folder = os.path.join(REPO_PATH, f"sde/annulus/{newF}/")
+    createFolder(folder) #makes folder only if it does not already exist
+    createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
+    fileName = ""
+
+    omValues = 80
+
+    print(f"penetration depth is {1/(qy1*q*q):.2f}")
+    print(f"Frequencies are {om1P*q + 1j*0*q*q:.4f} and {om1N*q + 1j*0*q*q:.4f}")
     omegas = np.linspace(0.0, 0.08, omValues)
-    if plotEnsemble:
-        fig, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout = True)
-        labels = [r'$\delta \rho$', r'$\delta v_r$', r'$\delta v_\theta$']
-        labelType = ['Re', 'Im']
-    elif makeDispersionPlot:
-            fig, ax = plt.subplots(constrained_layout = True, figsize = (8.0, 4.5))
-            ax.set_title(rf"Spectral density plot: $q={q:.2f}$")
-            ax.set_xlabel(r"$\omega$")
-            ax.set_ylabel(r"$\langle |h(q,\omega)|^2 \rangle$")
-    for outerRadius in [9000, 18000]:
+    # omegas = np.array([0.07,0.08])
+    if makeDispersionPlot:
+        fig, ax = plt.subplots(constrained_layout = True, figsize = (8.0, 4.5))
+        ax.set_title(rf"Spectral density plot: $q={q:.2f}$")
+        ax.set_xlabel(r"$\omega$")
+        ax.set_ylabel(r"$\langle |h(q,\omega)|^2 \rangle$")
+    for outerRadius in [12000]:
     # for outerRadius in [100]:
         modeNumber = int(outerRadius*q) 
         params = (outerRadius,)
-        means = np.zeros(omValues)
+        means = np.zeros(len(omegas))
         for omIndex, omega in tqdm(enumerate(omegas), total=len(omegas)):
             actuallyCompute = False
+            bigName = rf'{fileName}_q={q:.4f}_om={omega:.5f}_rOut={outerRadius}_rIn={2000}'
+            ensembleName = rf'{folder}ensemble/{bigName}.pkl'
+            if plotEnsemble:
+                figEnsemble, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout = True)
+                labels = [r'$\delta \rho$', r'$\delta v_r$', r'$\delta v_\theta$']
+                labelType = ['Re', 'Im']
             if loadEnsemble:
                 try:
-                    with open(rf'{folder}ensemble/{fileName}_ensemble_q={q:.4f}_om={omega:.5f}.pkl', "rb") as f:
+                    with open(ensembleName, "rb") as f:
                         h_Ensemble = pickle.load(f)
                 except FileNotFoundError:
                     print(f"File not found for q={q:.4f} and omega={omega:.5f}, will compute ensemble")
-                    actuallyCompute = True
+                    # actuallyCompute = True
                     continue
             elif actuallyCompute or not loadEnsemble:
                 paramArray = [params]*numRealizations
@@ -184,36 +191,38 @@ if __name__ == "__main__":
                 fieldList = [rho_gs, vR_gs, vPhi_gs]
                 h_Ensemble = np.array([rg[-1] for rg in rho_gs])
                 if saveEnsemble:
-                    pickle.dump(h_Ensemble, open(rf'{folder}ensemble/{fileName}_q={q:.4f}_om={omega:.5f}_rOut={outerRadius}.pkl','wb'), protocol=4)
+                    pickle.dump(h_Ensemble, open(ensembleName,'wb'), protocol=4)
             correlationValue = np.mean(np.abs(h_Ensemble)**2, axis=0) # this is the physical quantity, averaged over the ensemble
             # correlationStd = np.std(np.abs(h_Ensemble)**2, axis=0) # this is the standard deviation; not sure what it means physically
             means[omIndex] = correlationValue
             if plotEnsemble:
                 for row, temp in enumerate(axes):
-                    for col, ax in enumerate(temp):
+                    for col, axis in enumerate(temp):
                         field = fieldList[col]
                         for i, f in enumerate(field):
                             if row == 1:
-                                ax.plot(rCoord, f.imag, label=f's{i+1}', alpha = 0.3)
+                                axis.plot(rCoord, f.imag, label=f's{i+1}', alpha = 0.3)
                             elif row == 0:
-                                ax.plot(rCoord, f.real, label=f's{i+1}', alpha = 0.3)
-                        ax.set_xlabel('r')
-                        ax.set_ylabel(f'{labelType[row]} {labels[col]} ($q = ${q:.2f}, $\\omega =$ {omega:.2f})')
+                                axis.plot(rCoord, f.real, label=f's{i+1}', alpha = 0.3)
+                        axis.set_xlabel('r')
+                        axis.set_ylabel(f'{labelType[row]} {labels[col]} ($q = ${q:.2f}, $\\omega =$ {omega:.2f})')
                         # ax.legend()
+                figEnsemble.savefig(f'{folder}ensembleFields{bigName}.png')
+                plt.close(figEnsemble)
         if makeDispersionPlot:
+            print(means)
             line1, = ax.plot(omegas, means, 'o-', label=rf"rOut={outerRadius}, n={modeNumber}")
             # ax.axvline(x = om1P*q, color = line1.get_color(), linestyle='--')
             # ax.axvline(x = om1N*q, color = line1.get_color(), linestyle='--')
     if not saveFile:
         plt.show()
     else:
-        if plotEnsemble:
-            plt.savefig('ensembleFields.png')
-        elif makeDispersionPlot:
+        if makeDispersionPlot:
+            print(f"Saving dispersion plot for q={q:.2f}")
             ax.axvline(x = om1P*q, color = 'black', linestyle=':')
             ax.axvline(x = om1N*q, color = 'black', linestyle=':')
             ax.legend()
             ax.set_yscale('log')
-            plt.savefig('dispersionPlot.png')
+            fig.savefig(f'{folder}dispersionPlot{bigName}.png')
         else:
             print("No plot to save")

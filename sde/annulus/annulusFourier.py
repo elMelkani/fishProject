@@ -1,4 +1,3 @@
-from operator import eq
 import numpy as np
 import dedalus.public as d3
 import matplotlib.pyplot as plt
@@ -15,11 +14,11 @@ def eqn(lhs, rhs, tauIndices = [], tauLifts = []):
 
 dtype = np.complex128
 dealias = 1
-Nr = 256
+Nr = 512
 rInner = 3.0
-rOuter = 20.0
+rOuter = 200.0
 tStep = 2e-3
-steps = 2200
+steps = 200
 T = steps*tStep
 
 sigma = 1.5 # Noise amplitude
@@ -31,8 +30,8 @@ kk = 0.01 # Shear viscosity coefficient
 rho0 = lamda*v0*v0/zeta # Mean density
 a = 1
 
-modeNumber = 100
-q = modeNumber*2*np.pi
+modeNumber = 10
+# q = modeNumber*2*np.pi
 
 system = 'fluctuatingBC'
 
@@ -53,7 +52,7 @@ reci['g'] = 1/rCoord
 logR = dist.Field(name='logR', bases = rBasis)
 logR['g'] = np.log(rCoord/a)
 
-dPhi = lambda A: 1j*q*A
+dPhi = lambda A: 1j*modeNumber*A
 dr = lambda A: d3.Differentiate(A, r)
 laplac = lambda A: reci*reci*dPhi(dPhi(A)) + reci*dr(A) + dr(dr(A)) #this is the scalar Laplacian
 liftBasis = rBasis.derivative_basis(1)
@@ -99,6 +98,7 @@ elif system == '2BC': # doesn't work
 
 elif system == 'fluctuatingBC':
     nBC = 4
+    q = modeNumber/rOuter
     S = 0.02*q
     eqns.append(eqn(bk_rho_LHS, bk_rho_RHS, [1], [-1]))
     eqns.append(eqn(bk_vR_LHS, bk_vR_RHS, [2], [-1]))
@@ -124,7 +124,7 @@ solver.stop_sim_time = T
 # Initial condition: Gaussian blob near inner boundary
 mat = np.random.randn(*rho['g'].shape)
 rCenter = (rInner + rOuter)/2
-rho['g'] = 0.0*np.random.randn(*rho['g'].shape) + 0.01*np.exp(-(rCoord - rCenter)**2/0.1)  # Add some noise
+rho['g'] = 0.0*np.random.randn(*rho['g'].shape) + 0.1*np.exp(-(rCoord - rCenter)**2/0.9)  # Add some noise
 vR['g'] = 0.0*np.random.randn(*vR['g'].shape)
 vPhi['g'] = 0.0*np.random.randn(*vPhi['g'].shape)  # Initialize delvTheta to zero
 
@@ -171,7 +171,7 @@ if boolPlotComponents:
             c = ax.pcolormesh(rCoord, tList[toSkip:][::stride], field[::stride], norm=colors.CenteredNorm(), shading='auto', cmap='RdBu_r')  # Plot for n(x,t) #cmap='inferno' RdBu_r
             plt.colorbar(c, ax=ax)
             ax.set_ylabel('t')
-            ax.set_xlabel(f'{labelType[row]} {labels[col]} ($q = 2\\pi\\times${modeNumber})')
+            ax.set_xlabel(f'{labelType[row]} {labels[col]} ($q = \\frac{{{modeNumber}}}{{{rOuter}}}$)')
     plt.show()
 
 if not boolPlotComponents:

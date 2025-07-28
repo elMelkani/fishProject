@@ -4,13 +4,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
 import plotly.graph_objects as go
+from sympy import fraction
 # from tqdm import tqdm
 
 # import fishTools.init_phycalc
 import init_phycalc
-from fishTools.correlation import timeCorrelation, dispersionCalculation
-from fishTools.fitting import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear
-from fishTools.plotting import plotParams, plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis, getParameterNames, plotParams2
+from fishTools.correlation import timeCorrelation, dispersionCalculation, normalizedDispersionWelch, dispersionCalculationWelch
+from fishTools.fitting import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear, fitDispersion, normalizedLorentzianGeneral, eqnNormalizedLorentzianGeneral, normalizedLorentzian, eqnNormalizedLorentzian
+from fishTools.plotting import plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis, getParameterNames, plotParams2
 from simulations.fishSimulateFunctions import shapePercentageOrderParameter
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
@@ -101,6 +102,8 @@ class shapeAnalysis:
             self.correlationDeviations = correlationDeviations
             self.modeMax = correlations.shape[0]
             print(f"Shape analysis object created with {self.iterations} time points.")
+
+        self.dispersionFitParams = {} 
         return
     
     def prepareAnalysisDict(self): #TODO: cut hqs up to modeMax
@@ -532,10 +535,12 @@ class shapeAnalysis:
             dispersionFormula = r"$\langle|h(q,\omega)|^2\rangle$"
         return dispersionFormula
     
-    #TODO: Put Welch stuff here.
-    def figDispersion(self, normalizeBy = 'area'):
+    def figDispersion(self, normalizeBy = 'area', type = None):
         dispersionFormula = self.getDispersionFormula(normalizeBy)
-        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
+        if type is None:
+            (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
+        elif type == 'welch':
+            dispersion, frequenciesSorted = dispersionCalculationWelch(self.hQs[:,:self.modeMax], samplingRate = 1/self.dt, normalizeBy = normalizeBy, segment = 4)
         if self.dt > 0.5: #if dt is larger than 0.5 seconds, we assume it is a simulation and not an experiment
             yLabel = r"Frequency $\omega$ (iteration inverse)"
         else:
@@ -550,40 +555,111 @@ class shapeAnalysis:
         self.giveSecondAxisWrapper(ax)
         return fig, ax
 
-    def figDispersionSlices(self, path, normalizeBy = 'area', particularQs = []):
+    def figDispersionSlices(self, path, normalizeBy = 'area', particularQs = [], additionalTypes = []):
         dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
-        dispersionFormula = self.getDispersionFormula(normalizeBy)
-        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
+        fracToTake = 0.5 # fraction of the frequencies to take for the dispersion slice
+        (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = fracToTake) #sampling rate is 1 for simulations and 60 for experiments
 
         totQs = len(particularQs)
-        if totQs > 0:
-            counter, until = 0, 0 #tracking for loop
-            r, c = 2, 3 #rows and columns
-            plotTitle = f"Dispersion slice {dispersionSliceFormula} for {self.characteristicString}"
-            while until != -1:
-                if counter + r*c < totQs:
-                    until = counter + r*c
-                else: # this is the last plot
-                    until = -1
-                fig, axs = plt.subplots(r, c, constrained_layout=True, figsize=(18,12))
-                fig.suptitle(plotTitle)
-                for i, ax in enumerate(axs.flat):
-                    if counter + i < totQs:
-                        q = particularQs[counter + i]
-                        plotOptions = {
-                            'title': f"Mode no. {q}",
-                            'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
-                            'ylabel': dispersionSliceFormula}
-                        ax = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
-                        ax.set_yscale('log')
-                    else:
-                        plt.savefig(f'{path}dispersion_q{particularQs[counter]}to{particularQs[counter + i-1]}')
-                        plt.close()
-                        return #break the loop if there are no more modes to plot
-                plt.savefig(f'{path}dispersion_q{particularQs[counter]}to{particularQs[counter + r*c-1]}')
-                plt.close()
-                counter += r*c
 
+        params = {} # for naive dispersion fit
+        params['naive'] = [] # naive dispersion fit parameters
+        for typeType in additionalTypes:
+            if typeType['typeName'] == 'normalizedWelch':
+                params['normalizedWelch'] = [] # normalized Welch dispersion fit parameters
+
+        counter, until = 0, 0 #tracking for loop
+        r, c = 2, 2 #rows and columns
+        plotTitle = f"Dispersion slice {dispersionSliceFormula} for {self.characteristicString}"
+        while until != -1:
+            if counter + r*c < totQs:
+                until = counter + r*c
+            else: # this is the last plot
+                until = -1
+            fig, axs = plt.subplots(r, c, constrained_layout=True, figsize=(18,12))
+            fig.suptitle(plotTitle)
+            for i, ax in enumerate(axs.flat):
+                if counter + i < totQs:
+                    q = particularQs[counter + i]
+                    plotOptions = {
+                        'title': f"Mode no. {q}",
+                        'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
+                        'ylabel': dispersionSliceFormula,
+                        'label': f'Naive with fraction {fracToTake:.2f}'
+                        }
+                    ax, start, end = plotDispersionSlice(ax, dispersion[:, q], frequenciesSorted, **plotOptions)
+                    ax.set_yscale('log')
+                    xxx = frequenciesSorted[start:end]
+                    yyy = dispersion[start:end, q]
+                    if counter == 0:
+                        guess = [0, 1, 1e-02]
+                    else:
+                        guess = params['naive'][-1]
+                    fittingParams, _ = fitDispersion(xxx, yyy, guess, func = 'normalizedLorentzianGeneral', diffBy = 'log')
+                    ax.plot(xxx, normalizedLorentzianGeneral(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzianGeneral(*fittingParams))
+                    params['naive'].append(fittingParams)
+                    fittingParams, _ = fitDispersion(xxx, yyy, [guess[0], guess[2]], func = 'normalizedLorentzian', diffBy = 'log')
+                    ax.plot(xxx, normalizedLorentzian(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzian(*fittingParams))
+                    
+                    for typeType in additionalTypes:
+                        signal = np.conj(self.hQs[:, q])
+                        signal = signal.reshape(signal.shape[0], 1)
+                        if typeType['typeName'] == 'normalizedWelch':
+                            (disp, freqs) = normalizedDispersionWelch(signal, samplingRate = 1/self.dt, normalizeBy = normalizeBy)
+                            ax.plot(freqs, disp, label = "nWelch with 8 segments", linestyle='-')
+                            idx1 = np.searchsorted(freqs, frequenciesSorted[start], side="left")
+                            idx2 = np.searchsorted(freqs, frequenciesSorted[end], side="right")
+                            xxx = np.asarray(freqs[idx1:idx2], dtype=np.float64).flatten()
+                            yyy = np.asarray(disp[idx1:idx2], dtype=np.float64).flatten()
+                            if counter == 0:
+                                guess = [0, 1, 1e-02]
+                            else:
+                                guess = params['normalizedWelch'][-1]
+                            fittingParams, _ = fitDispersion(xxx, yyy, guess, func = 'normalizedLorentzianGeneral', diffBy = 'log')
+                            ax.plot(xxx, normalizedLorentzianGeneral(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzianGeneral(*fittingParams))
+                            params['normalizedWelch'].append(fittingParams)
+                        elif typeType['typeName'] == 'welch':
+                            (disp, freqs) = dispersionCalculationWelch(signal.conj(), samplingRate = 1/self.dt, normalizeBy = normalizeBy)
+                            ax.plot(freqs, disp, label = "welch with 8 segments", linestyle='-')
+
+                    ax.legend()
+                else:
+                    plt.savefig(f'{path}dispersion_q{particularQs[counter]}to{particularQs[counter + i-1]}')
+                    plt.close()
+                    self.dispersionFitParams = params # store the dispersion fit parameters
+                    return #break the loop if there are no more modes to plot
+            plt.savefig(f'{path}dispersion_q{particularQs[counter]}to{particularQs[counter + r*c-1]}')
+            plt.close()
+            counter += r*c
+        self.dispersionFitParams = params
+
+    def figDispersionParams(self):
+        fig, axes = plt.subplots(1, 3, constrained_layout = True, figsize = (6*3,6))
+        fig.suptitle(f"Fit parameters for dispersion{self.characteristicString}")
+        titles = ['om0', 'n', 'gamma']
+        for key in self.dispersionFitParams.keys():
+            paramsTot = np.array(self.dispersionFitParams[key])
+            qArray = np.arange(2, paramsTot.shape[0] + 2)
+            for i, ax in enumerate(axes):
+                ax.scatter(qArray, paramsTot[:,i], label=key)
+                coef, power = fitPowerLaw(qArray, paramsTot[:,i])
+                ax.plot(qArray, coef * qArray**power, linestyle='--', label= rf"{coef:.1e}$n^{{{power:.1f}}}$") # f'{coef:.2e} * n^{power:.2f}
+                ax.set_xlabel("Mode number $n$")
+                ax.set_ylabel(titles[i])
+        
+        if self.flockSpeed is not None:
+            if self.dt < 0.2:
+                multiplier = self.flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
+            else:
+                multiplier = self.flockSpeed/self.meanRadius #no corrections for simulation.
+            axToPlot = 0
+            axes[axToPlot].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q = {self.flockSpeed:.2f}n$", color='magenta') #flock speed in m/s
+
+        for i in range(3):
+            axes[i].legend()
+            self.giveSecondAxisWrapper(axes[i])
+        return fig, axes
+    
     def figParams(self, mode = 'doubleExp'):
         qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
         fitParams = self.complexExpFitParams[2:]

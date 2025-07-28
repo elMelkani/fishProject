@@ -248,12 +248,12 @@ def getRelevantRange(slice, epsilon = 0.001):
         if slice[-i] > epsilon*peak:
             break
     end = tMax - i
-    return start, end
+    return start, end - 1 
 
-def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, plotstyle = 'k-', epsilon = 0.001, **kwargs):
+def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, plotstyle = 'k-', epsilon = 0.005, **kwargs):
     ax.plot(frequenciesSorted, dispersionSlice, plotstyle, label=label)
     start, end = getRelevantRange(dispersionSlice, epsilon)
-    ax.set_xlim(frequenciesSorted[start], frequenciesSorted[end-1])
+    ax.set_xlim(frequenciesSorted[start], frequenciesSorted[end])
     ax.grid(True, which='both', linestyle='--', linewidth=0.5, alpha=0.7)
     ax.minorticks_on()
     for k, val in kwargs.items():
@@ -263,7 +263,7 @@ def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, pl
             ax.set_ylabel(val)
         if k == "title":
             ax.set_title(val)
-    return ax
+    return ax, start, end
 
 #TODO: get list of maxes from dispersion calculations
 

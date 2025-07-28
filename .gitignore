@@ -7,11 +7,15 @@
 *.toml
 
 # folders:
+logs/*
 sde/BVP/*
 sde/saves/*
 sde/annulus/logs/*
 sde/annulus/saves/*
 sde/annulus/*.png
+sde/annulus/savesTwo/*
+sde/annulus/savesTwoFull/*
+sde/annulus/savesNoK/*
 simulations/saves/*
 simulations/savesRect/*
 other/*
