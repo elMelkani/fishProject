@@ -109,7 +109,7 @@ for seed in seeds:
         hQs = fft.rfft(yRaw - meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
         hQs[:,1:] *= 2 #To account for negative frequencies which have the same amplitude because we are dealing with real function.
 
-        print(f"With a horizontal length of {Lx:.2f}, we can calculate up to {int(Lx)} modes")
+        print(f"With a horizontal length of {Lx:.2f}, we can calculate up to {int(0.5*Lx)} modes") #Lx divided by 2 the length of the fish.
         modeMax = int(Lx) + 10
 
         correlations = np.zeros((modeMax, iterations), dtype=complex) #correlations of the height deviations as a function of q and t
@@ -166,9 +166,9 @@ for seed in seeds:
     plt.show()
     figureSaver(fig, axes, rf'{path}params')
 
-    # analysisDict = shapeObject.prepareFitDict()
-    # np.save(f'{path}zero{whichZero}_analysis.npy', analysisDict)
-    # print(f"Saved analysis data to {path}.")
+    analysisDict = shapeObject.prepareFitDict()
+    np.save(f'{path}zero{whichZero}_analysis.npy', analysisDict)
+    print(f"Saved analysis data to {path}.")
 
 if __name__ == "__main__":
-    print(5)  # or your code entry point
+    print(5)

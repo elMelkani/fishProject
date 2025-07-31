@@ -93,8 +93,13 @@ class fishSimulationRect:
             orient += self.turner(normalizeAngle(angleDisp)) #take max turning speed into consideration
             cos, sin= np.cos(orient), np.sin(orient)
             cos, sin= np.cos(orient), np.sin(orient)
-            pos[:,0] += cos*v0
-            # pos[:,1] += sin*v0
+
+            if self.boundaryDynamics:
+                pos[:,0] += cos*v0
+            else:
+                comXMove = v0*np.sum(cos)/self.N
+                pos[:,0] += cos*v0 - comXMove
+
             comYMove = v0*np.sum(sin)/self.N
             pos[:,1] += sin*v0 - comYMove
             pos[:, 0] -= self.Lx * (pos[:, 0] // self.Lx)

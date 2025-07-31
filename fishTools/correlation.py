@@ -215,7 +215,6 @@ def getCommonInterpolation(xs, ys, numPoints = 500, interpolationType = 'linear'
     Y = np.vstack(y_interp_list)  # shape: (num_curves, num_points)
     return xCommon, Y
 
-#TODO: Test this function
 def combineData(correlations):
     """
     Input: Correlations is a list of nRealizations number of np arrays of shape (nModes, iters) where iters is different for each realization.
@@ -224,15 +223,15 @@ def combineData(correlations):
     maxCols = max(arr.shape[1] for arr in correlations) #ie max time
     means = []
     stds = []
-    amps = np.array([arr[:, 0] for arr in correlations]) #first value for each q and each correlation array
+    amps = np.array([arr[:, 0] for arr in correlations]) #first value for each q and each correlation array; amps has shape (nRealizations, nModes)
     meanAmps = np.mean(amps, axis = 0)
 
     for col in range(maxCols):
         # Collect slices from all arrays that have this column
-        colValues = np.array([arr[:, col]/amps for arr in correlations if arr.shape[1] > col])
+        colValues = np.array([arr[:, col]/amps[j] for j, arr in enumerate(correlations) if arr.shape[1] > col]) #Normalize each column by the first value (amplitude) of that column
 
         # Compute mean and std along axis=0 (across arrays)
-        meanCol = np.mean(meanAmps*colValues, axis=0)
+        meanCol = np.mean(colValues, axis=0)
         stdColReal = np.std(colValues.real, axis=0, ddof=1 if colValues.shape[0] > 1 else 0)
         stdColImag = np.std(colValues.imag, axis=0, ddof=1 if colValues.shape[0] > 1 else 0)
         # we use ddof=1 for sample std deviation, but if only one realization, we set it to 0
@@ -242,4 +241,4 @@ def combineData(correlations):
     
     meanCorrelationPerQ = np.stack(means, axis=1) #shape = (nModes, maxCols)
     deviationPerQ = np.stack(stds, axis=1) #shape = (nModes, maxCols)
-    return meanCorrelationPerQ, deviationPerQ
+    return meanCorrelationPerQ*meanAmps[:, None], deviationPerQ*meanAmps[:, None] #multiply by mean amplitudes to get the right scale for the correlations

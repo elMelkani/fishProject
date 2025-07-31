@@ -131,7 +131,7 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
     shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits=None, mode = mode)
     powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
     newInits = np.array(powerLawFits).transpose()
-    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode )  #use better initial conditions
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode)  #use better initial conditions
 
     shapeObject.complexExpFitParams = processParameters(shapeObject.complexExpFitParams, "byOmega", mode).copy()
     figureSaver(*shapeObject.figParams(mode), rf'{whereToSave}params')

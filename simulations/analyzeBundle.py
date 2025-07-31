@@ -3,6 +3,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+import sys
+sys.path.append("/Volumes/Home Bartololab3/fishProject")
+
 import init_phycalc
 from analysisClass import shapeAnalysis
 from fishTools.fileManagement import createFolder, REPO_PATH, loadDictFromCSV
@@ -19,22 +22,30 @@ params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 mode = 'doubleExp'
 if mode == 'doubleExp':
     whichZero = 6
-    fitModeMin, fitModeMax = 10, 130
+    fitModeMin, fitModeMax = 10, 100
     fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+elif mode == 'normalizedDoubleExp':
+    whichZero = 6
+    fitModeMin, fitModeMax = 10, 100
+    fitPowers = [None]*6 # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 elif mode == 'singleExp':
     whichZero = 4
-    fitModeMin, fitModeMax = 5, 130
-    fitPowers = [None, None, None]
+    fitModeMin, fitModeMax = 5, 100
+    fitPowers = [None, None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+elif mode == 'normalizedSingleExp':
+    whichZero = 4
+    fitModeMin, fitModeMax = 5, 100
+    fitPowers = [None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 
-boolPower = False
-boolFit = True
+boolPower = True
+boolFit = False
 finalPlots = False
-plotAllCorrelations = False
+plotSomeCorrelations = True
+plotSomeDispersions = True
 
 seeds = []
 badSeeds = [4,8]
 dicts = []
-# df = pd.read_csv(f'{runFolder}analyses.csv', sep=',')
 df = pd.read_csv(f'{runFolder}analysesManual.csv', sep=',')
 for ind, row in df.iterrows():
     seed = int(row['seed'])
@@ -48,7 +59,7 @@ for ind, row in df.iterrows():
         print(f"Good seed {seed} with goodness {row['goodness']}")
         seeds.append(seed)
         path = f"{runFolder}run{seed}/{mode}/"
-        dict = np.load(f'{path}zero{whichZero}_analysis.npy', allow_pickle=True).item()
+        dict = np.load(f'{path}zero6_analysis.npy', allow_pickle=True).item()
         dicts.append(dict)
 
 path = f"{runFolder}total/"
@@ -59,7 +70,7 @@ radii = []
 labels = []
 for i, dict in enumerate(dicts):
     corr = dict['correlations']
-    correlationsToUse.append(corr)
+    correlationsToUse.append(corr[:,:-200]) # Exclude last 200 modes to avoid noise; maybe welch or hann window could be better
     radii.append(dict['meanRadius'])
     lenFloat = len(corr[0])/1000
     label = f's{seeds[i]}[{lenFloat:.1f}k]'
@@ -72,13 +83,9 @@ meanRadius = np.mean(radii)
 shapeObject = shapeAnalysis(correlationData = (mean, dev), dt = 1) #the effective iterations will be deduced from the shape data
 shapeObject.isClockwise = False #set to False as a hack to get the right sign for the correlation coefficients
 shapeObject.meanRadius = meanRadius #the only information from real space
-print(f"With mean radius of {shapeObject.meanRadius:.2f}, we can calculate up to {int(np.pi*shapeObject.meanRadius)} modes")
-
-shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode) 
-powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
-newInits = np.array(powerLawFits).transpose()
-shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode) #use better initial conditions
+shapeObject.flockSpeed = float(params['v0'])
 shapeObject.characteristicString = f" for run {newF}"
+print(f"With mean radius of {shapeObject.meanRadius:.2f}, we can calculate up to {int(np.pi*shapeObject.meanRadius)} modes")
 
 qArrayList = [qArray for _ in range(len(dicts))]  # Create a list of qArrays for each dict
 
@@ -96,8 +103,11 @@ if boolPower:
     fig.savefig(f"{path}power.png", dpi = 600)
     plt.close()
         
-
-if boolFit:
+if boolFit: #need to rewrite this part
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode) 
+    powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
+    newInits = np.array(powerLawFits).transpose()
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode) #use better initial conditions
     if mode == 'singleExp':
         fig, axes = shapeObject.figParamsSingle(float(params['v0']))
         for i in range(3):
@@ -136,7 +146,7 @@ if boolFit:
         fig.savefig(f"{path}doubleExpFit.png", dpi = 600)
         plt.close()
 
-if plotAllCorrelations:
+if plotSomeCorrelations:
     qs = [10,20,30,40,50,80]
     fig, axs = plt.subplots(2, 3, figsize=(18,12), constrained_layout=True)
     plotTitle = f"Time-correlations $C_n(t) = \\langle \\Delta_n(\\tau)\\Delta^*_n(t+\\tau) \\rangle_\\tau${shapeObject.characteristicString}"
@@ -172,31 +182,32 @@ if plotAllCorrelations:
     fig.savefig(f"{path}someCorrelations.png", dpi = 600)
     plt.close()
 
-meanCut = shapeObject.correlations[:90,:3000]
-qs = [10,20,30,40,50,80]
-(dispersionMean, frequenciesSortedMean) = dispersionCalculation(shapeObject.correlations, samplingRate = 1, normalizeBy = "area", fractionToTake = 1)
-fig, axs = plt.subplots(2, 3, figsize=(18,12), constrained_layout=True)
-for axInd, ax in enumerate(axs.flat):
-    q = qs[axInd]
-    x_list = []
-    y_list = []
-    for dict in dicts:
-        corr = dict['correlations']
-        dispersionSlice, frequenciesSorted = dispersionCalculation(corr[q,:].reshape(1, -1), samplingRate = 1, normalizeBy='area', fractionToTake = 0.3) #shape is (tMax, qMax)
-        y_list.append(dispersionSlice)
-        x_list.append(frequenciesSorted)
-    addManyPlots(ax, labels, x_list, y_list, plotKind = 'plot', linestyle ="-", alpha = 0.5)
-    ax.set_title(f"Mode {qs[axInd]}")
-    plotDispersionSlice(ax, dispersionMean[:,q], frequenciesSortedMean, label = 'Mean', plotstyle = 'k-', epsilon = 0.0005)
-    ax.legend()
-    ax.set_yscale("log")
-fig.savefig(f"{path}someDispersions.png", dpi = 600)
-plt.close()
+if plotSomeDispersions:
+    meanCut = shapeObject.correlations[:90,:3000]
+    qs = [10,20,30,40,50,80]
+    (dispersionMean, frequenciesSortedMean) = dispersionCalculation(shapeObject.correlations, samplingRate = 1, normalizeBy = "area", fractionToTake = 1)
+    fig, axs = plt.subplots(2, 3, figsize=(18,12), constrained_layout=True)
+    for axInd, ax in enumerate(axs.flat):
+        q = qs[axInd]
+        x_list = []
+        y_list = []
+        for dict in dicts:
+            corr = dict['correlations']
+            dispersionSlice, frequenciesSorted = dispersionCalculation(corr[q,:].reshape(1, -1), samplingRate = 1, normalizeBy='area', fractionToTake = 0.3) #shape is (tMax, qMax)
+            y_list.append(dispersionSlice)
+            x_list.append(frequenciesSorted)
+        addManyPlots(ax, labels, x_list, y_list, plotKind = 'plot', linestyle ="-", alpha = 0.5)
+        ax.set_title(f"Mode {qs[axInd]}")
+        plotDispersionSlice(ax, dispersionMean[:,q], frequenciesSortedMean, label = 'Mean', plotstyle = 'k-', epsilon = 0.0005)
+        ax.legend()
+        ax.set_yscale("log")
+    fig.savefig(f"{path}someDispersions.png", dpi = 600)
+    plt.close()
 
-if finalPlots:
-    shapeObject.figAutoCorrelations(path)
-    shapeObject.figDispersion(path, normalizeBy = 'area')
-    shapeObject.figDispersion(path, normalizeBy = 'max')
+# if finalPlots:
+#     shapeObject.figAutoCorrelations(path)
+#     shapeObject.figDispersion(path, normalizeBy = 'area')
+#     shapeObject.figDispersion(path, normalizeBy = 'max')
 
 analysisDict = shapeObject.prepareAnalysisDict()
 np.save(f'{path}zero{whichZero}_{mode}_analysis.npy', analysisDict)

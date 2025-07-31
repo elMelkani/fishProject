@@ -4,7 +4,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
 import plotly.graph_objects as go
-from sympy import fraction
 # from tqdm import tqdm
 
 # import fishTools.init_phycalc
@@ -106,6 +105,12 @@ class shapeAnalysis:
         self.dispersionFitParams = {} 
         return
     
+    def returnType(self):
+        if self.dt < 0.2: #dt is 1/60 for experiments
+            return 'experiment'
+        else: #dt is 1 for simulations
+            return 'simulation'
+    
     def prepareAnalysisDict(self): #TODO: cut hqs up to modeMax
         analysis = {
             "GSD": self.GSD,
@@ -117,6 +122,10 @@ class shapeAnalysis:
             "hQs": self.hQs,
             "meanShape": self.meanShape,
             "meanRadius": self.meanRadius,
+
+            "correlations": self.correlations,
+
+            "dispersionFitParams": self.dispersionFitParams
         }
         return analysis
     
@@ -261,12 +270,6 @@ class shapeAnalysis:
         self.fitParamsPowers = optimalFitPowers
         return fittingCoefs
 
-    # def prepareForPlot(self):
-    #     if self.GSD is None:
-    #         self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius:.2f}$, $T = {int(self.tSequence[-1])}$ iters]"
-    #     else:  
-    #         self.characteristicString = f" [$\\langle r_0 \\rangle = {self.meanRadius * self.GSD:.2f}$ m, $T = {int(self.tSequence[-1])}$ s]"
-    
     def giveSecondAxisWrapper(self, ax):
         if self.GSD is not None:
             scalingFactor = 1/(self.meanRadius * self.GSD)
@@ -274,6 +277,17 @@ class shapeAnalysis:
             return 1
         else:
             return 0
+    
+    def plotMeanSpeed(self, ax, qArray):
+        if self.flockSpeed is not None:
+            if self.returnType() == 'experiment':
+                multiplier = self.flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m.
+            else:
+                multiplier = self.flockSpeed/self.meanRadius # divide by radius in simulation units.
+            # multiplier is speed/radius which needs to be multiplied by the mode number.
+            ax.plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {self.flockSpeed:.2f}q = {multiplier:.1e}n$", color='magenta') # note that qArray is actually array of mode numbers
+            return 1
+        return 0
     
     # Shape statistics plotting functions
 
@@ -441,9 +455,9 @@ class shapeAnalysis:
         qArray = np.arange(2, interpolationPoints//2 + 1)
         cut = toFit.shape[0] // 2
         coef2, power2 = fitPowerLaw(qArray[0:cut], toFit[0:cut])
-        axs[1,2].plot(qArray, coef2 * qArray**power2, label= rf"{coef2:.2e}$q^{{{power2:.2f}}}$", linestyle='--', color='r')
+        axs[1,2].plot(qArray, coef2 * qArray**power2, label= rf"{coef2:.1e}$q^{{{power2:.1f}}}$", linestyle='--', color='r')
         coef2, power2 = fitPowerLaw(qArray[cut:], toFit[cut:])
-        axs[1,2].plot(qArray, coef2 * qArray**power2, label= rf"{coef2:.2e}$q^{{{power2:.2f}}}$", linestyle='--', color='g')
+        axs[1,2].plot(qArray, coef2 * qArray**power2, label= rf"{coef2:.1e}$q^{{{power2:.1f}}}$", linestyle='--', color='g')
         axs[1,2].plot(movingAverageAbs[-1, :]/movingAverageAbs[-1, 0])
 
         axs[1,2].legend()
@@ -513,9 +527,9 @@ class shapeAnalysis:
         plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau${self.characteristicString}")
         plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev", color='black')
         coef1, power1 = fitPowerLawLinear(qArray[5:30], amps[5:30])
-        plt.loglog(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
+        plt.loglog(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color='r')
         coef2, power2 = fitPowerLaw(qArray[30:], amps[30:])
-        ax.plot(qArray, coef2 * qArray**(power2), label = rf"{coef2:.2e}$q^{{{power2:.2f}}}$", linestyle='--', color='g')
+        ax.plot(qArray, coef2 * qArray**(power2), label = rf"{coef2:.1e}$q^{{{power2:.1f}}}$", linestyle='--', color='g')
 
         plt.legend()
         devs = abs(self.correlationDeviations[2:,0]) #always skip 0 and 1 mode for plotting
@@ -540,11 +554,12 @@ class shapeAnalysis:
         if type is None:
             (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = 0.5) #sampling rate is 1 for simulations and 60 for experiments
         elif type == 'welch':
-            dispersion, frequenciesSorted = dispersionCalculationWelch(self.hQs[:,:self.modeMax], samplingRate = 1/self.dt, normalizeBy = normalizeBy, segment = 4)
-        if self.dt > 0.5: #if dt is larger than 0.5 seconds, we assume it is a simulation and not an experiment
-            yLabel = r"Frequency $\omega$ (iteration inverse)"
-        else:
-            yLabel = r"Frequency $\omega$ (Hz)"
+            if self.returnType() == 'experiment':
+                sig = self.hQs[:,:self.modeMax]
+            else:
+                sig = self.hQs[:,:self.modeMax].conj() #conjugate for simulations
+            dispersion, frequenciesSorted = dispersionCalculationWelch(sig, samplingRate = 1/self.dt, normalizeBy = normalizeBy, segment = 4)
+        yLabel = r"Frequency $\omega$ (Hz)" if self.returnType() == 'experiment' else r"Frequency $\omega$ (iteration inverse)"
         plotOptions = {
             'title': f"Dispersion {dispersionFormula}{self.characteristicString}",
             'xlabel': "Mode number $n$",
@@ -556,7 +571,8 @@ class shapeAnalysis:
         return fig, ax
 
     def figDispersionSlices(self, path, normalizeBy = 'area', particularQs = [], additionalTypes = []):
-        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$"
+        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$" 
+        xLabel = r"Frequency $\omega$ (Hz)" if self.returnType() == 'experiment' else r"Frequency $\omega$ (iteration inverse)" #TODO: Check if this is off by a factor of 2pi
         fracToTake = 0.5 # fraction of the frequencies to take for the dispersion slice
         (dispersion, frequenciesSorted) = dispersionCalculation(self.correlations, samplingRate = 1/self.dt, normalizeBy = normalizeBy, fractionToTake = fracToTake) #sampling rate is 1 for simulations and 60 for experiments
 
@@ -583,7 +599,7 @@ class shapeAnalysis:
                     q = particularQs[counter + i]
                     plotOptions = {
                         'title': f"Mode no. {q}",
-                        'xlabel': r"Frequency $\omega$ (iteration/second inverse)",
+                        'xlabel': xLabel,
                         'ylabel': dispersionSliceFormula,
                         'label': f'Naive with fraction {fracToTake:.2f}'
                         }
@@ -602,7 +618,10 @@ class shapeAnalysis:
                     ax.plot(xxx, normalizedLorentzian(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzian(*fittingParams))
                     
                     for typeType in additionalTypes:
-                        signal = np.conj(self.hQs[:, q])
+                        if self.returnType() == 'experiment':
+                            signal = np.conj(self.hQs[:, q])
+                        else:
+                            signal = self.hQs[:, q]
                         signal = signal.reshape(signal.shape[0], 1)
                         if typeType['typeName'] == 'normalizedWelch':
                             (disp, freqs) = normalizedDispersionWelch(signal, samplingRate = 1/self.dt, normalizeBy = normalizeBy)
@@ -634,26 +653,21 @@ class shapeAnalysis:
         self.dispersionFitParams = params
 
     def figDispersionParams(self):
+        eqn = r"$\sim 1/(|\omega - \omega_0|^{{m}} + \gamma^2)$"
         fig, axes = plt.subplots(1, 3, constrained_layout = True, figsize = (6*3,6))
-        fig.suptitle(f"Fit parameters for dispersion{self.characteristicString}")
-        titles = ['om0', 'n', 'gamma']
+        fig.suptitle(f"Fit parameters for dispersion {eqn}{self.characteristicString}")
+        titles = [r'$\omega_0$', r'm', r'$\gamma$']
         for key in self.dispersionFitParams.keys():
             paramsTot = np.array(self.dispersionFitParams[key])
             qArray = np.arange(2, paramsTot.shape[0] + 2)
             for i, ax in enumerate(axes):
                 ax.scatter(qArray, paramsTot[:,i], label=key)
                 coef, power = fitPowerLaw(qArray, paramsTot[:,i])
-                ax.plot(qArray, coef * qArray**power, linestyle='--', label= rf"{coef:.1e}$n^{{{power:.1f}}}$") # f'{coef:.2e} * n^{power:.2f}
+                ax.plot(qArray, coef * qArray**power, linestyle='--', label= rf"{coef:.1e}$n^{{{power:.1f}}}$")
                 ax.set_xlabel("Mode number $n$")
                 ax.set_ylabel(titles[i])
         
-        if self.flockSpeed is not None:
-            if self.dt < 0.2:
-                multiplier = self.flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
-            else:
-                multiplier = self.flockSpeed/self.meanRadius #no corrections for simulation.
-            axToPlot = 0
-            axes[axToPlot].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q = {self.flockSpeed:.2f}n$", color='magenta') #flock speed in m/s
+        self.plotMeanSpeed(axes[0], qArray)
 
         for i in range(3):
             axes[i].legend()
@@ -681,26 +695,18 @@ class shapeAnalysis:
             for ind in range(nAxes):
                 ax = axes.flat[ind]
                 coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[:,ind][5:mid])
-                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='r')
+                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color='r')
                 coef1, power1 = fitPowerLaw(qArray[mid:], fitParams[:,ind][mid:])
-                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.2e}$q^{{{power1:.2f}}}$", linestyle='--', color='g')
+                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color='g')
                 ax.set_ylabel(parameterNames[ind])
         else:
             powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
             for axInd, indicesForAxis in enumerate(bag):
                 for paramInd in indicesForAxis:
-                    axes.flat[axInd].plot(qArray, powerLawFits[paramInd], label=rf'{self.fitParamsPowerLawCoefs[paramInd]:.2e} $q^{{{self.fitParamsPowers[paramInd]:.2f}}}$', linestyle='--')
+                    axes.flat[axInd].plot(qArray, powerLawFits[paramInd], label=rf'{self.fitParamsPowerLawCoefs[paramInd]:.1e} $q^{{{self.fitParamsPowers[paramInd]:.1f}}}$', linestyle='--')
 
-        if self.flockSpeed is not None:
-            if self.dt < 0.2:
-                multiplier = self.flockSpeed/(self.meanRadius*self.GSD) #divide by radius in m to go from q to n.
-            else:
-                multiplier = self.flockSpeed/self.meanRadius #no corrections for simulation.
-            if not mode == 'normalizedSingleExp':
-                axToPlot = 1
-            else:
-                axToPlot = 0
-            axes[axToPlot].plot(qArray, qArray*multiplier, ":", label=f"$\\omega = v_0 q = {multiplier:.3f}q = {self.flockSpeed:.2f}n$", color='magenta') #flock speed in m/s
+        axToPlot = 0 if mode == 'normalizedSingleExp' else 1 # if normalized single exp, we plot mean speed on first axis, otherwise on second
+        self.plotMeanSpeed(axes[axToPlot], qArray)
 
         for i in range(nAxes):
             axes[i].legend()
