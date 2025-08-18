@@ -245,10 +245,11 @@ def normalizedLorentzian(oms, om0, gamma):
     result = gamma**2 / ((om0 - oms)**2 + gamma**2)
     return result
 def normalizedLorentzianGeneral(oms, om0, n, gamma):
-    return gamma**2 / ((np.abs(om0 - oms)**n) + gamma**2)
+    gamma = np.abs(gamma)  # Ensure gamma is non-negative
+    return gamma**n / ((np.abs(om0 - oms)**n) + gamma**n)
 
 def eqnNormalizedLorentzianGeneral(om0, n, gamma):
-    return rf"$|\omega - {om0:.1e}|^{{{n:.2f}}} + {gamma:.1e}^2$"
+    return rf"$|\omega - {om0:.1e}|^{{{n:.2f}}} + |{gamma:.1e}|^{{{n:.2f}}}$"
 def eqnNormalizedLorentzian(om0, gamma):
     return rf"$|\omega - {om0:.1e}|^2 + {gamma:.1e}^2$"
 

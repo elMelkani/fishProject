@@ -4,6 +4,8 @@ import os
 from sys import platform 
 import getpass 
 import csv
+import pickle
+import numpy as np
 
 # Determine whether the code is run from local (Mac) or remote machine (Linux)
 if platform == 'darwin':
@@ -38,3 +40,22 @@ def loadDictFromCSV(filePath:str) -> dict:
         keys = next(reader)  # Read the first row as keys
         values = next(reader)  # Read the second row as values
         return dict(zip(keys, values))
+
+def readSimulationPickle(filePath:str, endIter = np.inf) -> tuple:
+    poss= []
+    orients = []
+    shapes = []
+    counter = 0
+    with open(filePath, "rb") as f:
+        try:
+            while True:
+                position, orient, shape = pickle.load(f)
+                poss.append(position)
+                orients.append(orient)
+                shapes.append(shape)
+                counter += 1
+                if counter > endIter:
+                    break
+        except EOFError:
+            pass
+    return poss, orients, shapes

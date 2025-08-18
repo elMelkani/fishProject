@@ -60,6 +60,10 @@ def computeBC(params): #computes with new bc
         y_plot = ybasis.global_grid(dist, scale=1).ravel()
         ng = n.allgather_data('g')
         rg = r.allgather_data('g')
+        return y_plot, ng, rg
+        y_plot = ybasis.global_grid(dist, scale=1).ravel()
+        ng = n.allgather_data('g')
+        rg = r.allgather_data('g')
         if dist.comm.rank == 0:
             plt.figure(constrained_layout=True, figsize=(12, 8))
             plt.plot(y_plot, ng.T.real, label = r"Re $\delta n(q, y, \omega)$")
@@ -197,6 +201,25 @@ if __name__ == "__main__":
                     # Create a pool of processes
                     with Pool(processes = nProcesses) as pool:
                         results = pool.map(computeBC, paramArray) # Map the function to the array elements
+                    if plotEnsemble:
+                        yCoords, ngs, rgs = zip(*results)
+                        yCoord = yCoords[0]
+                        fieldList = [ngs, rgs]
+                        figEnsemble, axes = plt.subplots(2, 2, figsize = (15, 10), constrained_layout = True)
+                        labels = [r'$\delta \rho$', r'$\delta v_y$']
+                        labelType = ['Re', 'Im']
+                        for row, temp in enumerate(axes):
+                            for col, axis in enumerate(temp):
+                                field = fieldList[col]
+                                for i, f in enumerate(field):
+                                    if row == 1:
+                                        axis.plot(yCoord, f.T.imag, label=f's{i+1}', alpha = 0.3)
+                                    elif row == 0:
+                                        axis.plot(yCoord, f.T.real, label=f's{i+1}', alpha = 0.3)
+                                axis.set_xlabel('y')
+                                axis.set_ylabel(f'{labelType[row]} {labels[col]} ($q = ${q:.2f}, $\\omega =$ {omega:.2f})')
+                                # axis.set_xlim(-Ly,0)
+                        plt.show()
                     h_Ensemble, layerDiffs = zip(*results)
                     print(f"Difference bw the two layers is {np.max(layerDiffs):.2e}")
                     h_Ensemble = np.array(h_Ensemble)

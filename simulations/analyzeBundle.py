@@ -19,7 +19,7 @@ runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 
-mode = 'doubleExp'
+mode = 'normalizedSingleExp'
 if mode == 'doubleExp':
     whichZero = 6
     fitModeMin, fitModeMax = 10, 100
@@ -37,11 +37,13 @@ elif mode == 'normalizedSingleExp':
     fitModeMin, fitModeMax = 5, 100
     fitPowers = [None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 
-boolPower = True
+boolPower = False
 boolFit = False
-finalPlots = False
+finalPlots = True
 plotSomeCorrelations = True
-plotSomeDispersions = True
+plotSomeDispersions = False
+
+#TODO: load two dicts, one with fits.
 
 seeds = []
 badSeeds = [4,8]
@@ -58,8 +60,8 @@ for ind, row in df.iterrows():
     else:
         print(f"Good seed {seed} with goodness {row['goodness']}")
         seeds.append(seed)
-        path = f"{runFolder}run{seed}/{mode}/"
-        dict = np.load(f'{path}zero6_analysis.npy', allow_pickle=True).item()
+        path = f"{runFolder}run{seed}/"
+        dict = np.load(f'{path}analysis.npy', allow_pickle=True).item()
         dicts.append(dict)
 
 path = f"{runFolder}total/"
@@ -103,11 +105,12 @@ if boolPower:
     fig.savefig(f"{path}power.png", dpi = 600)
     plt.close()
         
+shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode) 
+powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
+newInits = np.array(powerLawFits).transpose()
+shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode) #use better initial conditions
 if boolFit: #need to rewrite this part
-    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode) 
-    powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
-    newInits = np.array(powerLawFits).transpose()
-    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode) #use better initial conditions
+    
     if mode == 'singleExp':
         fig, axes = shapeObject.figParamsSingle(float(params['v0']))
         for i in range(3):
@@ -161,21 +164,24 @@ if plotSomeCorrelations:
     # plotAutocorrelations(axs.flat, shapeObject.tSequence, correlations.real, fittedTimes, fitters, plotUntils, 800, **plotOptions)
     for axInd, ax in enumerate(axs.flat):
         q = qs[axInd]
-        x_list = []
-        y_list = []
-        for dict in dicts:
-            length = min(len(dict['tSequence']), plotUntils[axInd])
-            temp = dict['correlations'][q][:length]
-            y_list.append(temp.real)
-            x_list.append(dict['tSequence'][:length])
 
-        addManyPlots(ax, labels, x_list, y_list, plotKind = 'plot', linestyle ="-", alpha = 0.5)
         end = plotUntils[axInd]
         tS = shapeObject.tSequence[:end]
         corr = correlations[axInd][:end].real
         ax.plot(tS, corr, color='black', label='Re Mean object')
-        ax.plot(tS, fitters[axInd][:end].real, color='red', linestyle='--', label="Re fit")
+        ax.plot(tS, fitters[axInd][:end].real*corr.real[0], color='red', linestyle='--', label="Re fit")
         ax.fill_between(tS, corr - deviations[axInd][:end].real, corr + deviations[axInd][:end].real, color="black", alpha=0.2, label="±1 Std Dev")
+
+        x_list = []
+        y_list = []
+        for dict in dicts:
+            length = min(len(dict['tSequence']), plotUntils[axInd])
+            temp = dict['correlations'][q][:length]*corr.real[0]/dict['correlations'][q][0].real
+            y_list.append(temp.real)
+            x_list.append(dict['tSequence'][:length])
+
+        addManyPlots(ax, labels, x_list, y_list, plotKind = 'plot', linestyle ="-", alpha = 0.5)
+        
         ax.set_xlabel(f"Mode {qs[axInd]}")
         ax.legend()
 
@@ -204,8 +210,10 @@ if plotSomeDispersions:
     fig.savefig(f"{path}someDispersions.png", dpi = 600)
     plt.close()
 
-# if finalPlots:
-#     shapeObject.figAutoCorrelations(path)
+path = os.path.join(path, f"{mode}/")
+createFolder(path)
+if finalPlots:
+    shapeObject.figAutoCorrelations(path)
 #     shapeObject.figDispersion(path, normalizeBy = 'area')
 #     shapeObject.figDispersion(path, normalizeBy = 'max')
 

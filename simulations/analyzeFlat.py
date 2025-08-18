@@ -7,8 +7,11 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from scipy import fft
 
+import sys
+sys.path.append("/Volumes/Home Bartololab3/fishProject")
+
 import init_phycalc
-from fishTools.fileManagement import REPO_PATH, loadDictFromCSV, createFolder
+from fishTools.fileManagement import REPO_PATH, loadDictFromCSV, createFolder, readSimulationPickle
 from fishTools.correlation import timeCorrelation
 from simulations.analysisClass import shapeAnalysis
 from simulations.fishSimulateFunctions import checkUpperBoundary, getUpperBoundary
@@ -21,16 +24,53 @@ def figureSaver(fig, axes, name):
     fig.savefig(name)
     plt.close(fig)
 
+def doFitByMode(path, mode):
+    fitPath = os.path.join(path, f"{mode}/")
+    createFolder(fitPath)
+    if mode == 'doubleExp':
+        whichZero = 6
+        fitModeMin, fitModeMax = 10, shapeObject.modeMax
+        fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+    elif mode == 'normalizedDoubleExp':
+        whichZero = 5
+        fitModeMin, fitModeMax = 10, shapeObject.modeMax - 20
+        fitPowers = [None]*6 # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+    elif mode == 'singleExp':
+        whichZero = 4
+        fitModeMin, fitModeMax = 5, 30
+        fitPowers = [None, None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+    elif mode == 'normalizedSingleExp':
+        whichZero = 4
+        fitModeMin, fitModeMax = 5, 30
+        fitPowers = [None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode)
+
+    powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
+    newInits = np.array(powerLawFits).transpose()
+    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode)
+
+    shapeObject.complexExpFitParams = processParameters(shapeObject.complexExpFitParams, "byOmega", mode).copy()
+    shapeObject.figAutoCorrelations(fitPath, particularQs = [])
+
+    print(f"Done making plots for {fitPath}")
+
+    fig, axes = shapeObject.figParams(mode)
+    plt.show()
+    figureSaver(fig, axes, rf'{fitPath}params')
+
+    analysisDict = shapeObject.prepareFitDict()
+    np.save(f'{fitPath}zero{whichZero}_analysis.npy', analysisDict)
+    print(f"Saved analysis data to {fitPath}.")
+    pass
+
 ####CHANGE THESE:
-newF = '18JulyRect'
-seeds = [3] # 0 to 11
+newF = 'July30Rect'
+seeds = [6] # 0 to 11
 
 runFolder = os.path.join(REPO_PATH, f"simulations/savesRect/{newF}/")
 fileNamePrefix = ""
 
 boolNonFitFig = True
-
-mode = 'normalizedDoubleExp'  # 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 Lx = float(params['Lx'])
@@ -52,19 +92,7 @@ for seed in seeds:
         print(f"Loaded analysis data from {path}.")
         shapeObject = shapeAnalysis(shapes = None, correlationData = None, analysisDictionary = dict, dt = 1)
     else:
-        poss= []
-        # orients = []
-        shapes = []
-        with open(f"{path}{seed}.pkl", "rb") as f:
-            try:
-                while True:
-                    # _, _, shape = pickle.load(f)
-                    position, orient, shape = pickle.load(f)
-                    poss.append(position)
-                    # orients.append(orient)
-                    shapes.append(shape)
-            except EOFError:
-                pass
+        poss, _, shapes = readSimulationPickle(f"{path}{seed}.pkl")
         print(f"Done reading file {seed} and got {len(shapes)} shapes")
 
         if manualFileExists:
@@ -119,6 +147,7 @@ for seed in seeds:
 
         shapeObject = shapeAnalysis(correlationData = (correlations, correlationDevs), dt = 1) #the effective iterations will be deduced from the shape data
         shapeObject.isClockwise = False #set to False as a hack to get the right sign for the correlation coefficients
+        shapeObject.hQs = hQs.conj() # only needed for welch functions
     
     if boolNonFitFig:
         figureSaver(*shapeObject.figPower(), f'{path}power') # * unpacks the tuple returned by figPower
@@ -126,6 +155,11 @@ for seed in seeds:
         figureSaver(*shapeObject.figDispersion(normalizeBy = 'max'), f'{path}dispersion_max')
         ppQs = np.arange(1, modeMax, 2)
         shapeObject.figDispersionSlices(path, normalizeBy = 'max', particularQs = ppQs)
+
+        types = [{'typeName': 'naive', 'fractionToTake':0.5}, {'typeName': 'normalizedWelch', 'nSegments': 8}]
+        shapeObject.figDispersionSlices(path, normalizeBy = 'max', particularQs = ppQs, additionalTypes = types)
+        figureSaver(*shapeObject.figDispersionParams(), f'{path}dispersion_fits') 
+
         np.save(f'{path}analysis.npy', shapeObject.prepareAnalysisDict())
         print(f"Saved analysis data to {path}.")
 
@@ -133,42 +167,7 @@ for seed in seeds:
     shapeObject.characteristicString = f" [$L_x = {Lx:.2f}$, $T = {int(iterations)}$ iters]"
     shapeObject.meanRadius = Lx/(2*np.pi) # this is a hack to get the right velocity for plotting of params
 
-    path = os.path.join(path, f"{mode}/")
-    createFolder(path)
-    if mode == 'doubleExp':
-        whichZero = 6
-        fitModeMin, fitModeMax = 10, shapeObject.modeMax
-        fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    elif mode == 'normalizedDoubleExp':
-        whichZero = 5
-        fitModeMin, fitModeMax = 10, shapeObject.modeMax - 20
-        fitPowers = [None]*6 # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    elif mode == 'singleExp':
-        whichZero = 4
-        fitModeMin, fitModeMax = 5, 30
-        fitPowers = [None, None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    elif mode == 'normalizedSingleExp':
-        whichZero = 4
-        fitModeMin, fitModeMax = 5, 30
-        fitPowers = [None, None] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode)
-
-    powerLawFits = [coef*(np.arange(2, shapeObject.modeMax, dtype=float)**power) for coef, power in zip(shapeObject.fitParamsPowerLawCoefs, shapeObject.fitParamsPowers)]
-    newInits = np.array(powerLawFits).transpose()
-    shapeObject.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode)
-
-    shapeObject.complexExpFitParams = processParameters(shapeObject.complexExpFitParams, "byOmega", mode).copy()
-    shapeObject.figAutoCorrelations(path, particularQs = [])
-
-    print(f"Done making plots for {path}")
-
-    fig, axes = shapeObject.figParams(mode)
-    plt.show()
-    figureSaver(fig, axes, rf'{path}params')
-
-    analysisDict = shapeObject.prepareFitDict()
-    np.save(f'{path}zero{whichZero}_analysis.npy', analysisDict)
-    print(f"Saved analysis data to {path}.")
+    doFitByMode(path, 'normalizedDoubleExp')  # 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 
 if __name__ == "__main__":
-    print(5)
+    pass

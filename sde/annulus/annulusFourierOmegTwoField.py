@@ -133,10 +133,10 @@ qy1 = 0 + gamma
 
 if __name__ == "__main__":
 
-    makeDispersionPlot = True
-    makePowerPlot = True
+    makeDispersionPlot = False
+    makePowerPlot = False
     loadEnsemble = False
-    saveEnsemble = True
+    saveEnsemble = False
     plotEnsemble = True
 
     newF = 'savesTwoFull'
@@ -145,8 +145,8 @@ if __name__ == "__main__":
     createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
     fileName = ""
 
-    qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.035, 0.05, 0.1, 0.2])
-    # qs = np.array([0.003])
+    # qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.035, 0.05, 0.1, 0.2])
+    qs = np.array([0.003])
     omValues = 80
     rInner = 2000.0
 
@@ -159,8 +159,8 @@ if __name__ == "__main__":
         print(f"penetration depth is {1/(qy1*q*q):.2f}")
         print(f"Frequencies are {om1P*q + 1j*0*q*q:.4f} and {om1N*q + 1j*0*q*q:.4f}")
 
-        omegas = np.linspace(0.0, 2*np.max([om1P*q, om1N*q]), omValues)
-        # omegas = np.array([0.01])
+        # omegas = np.linspace(0.0, 2*np.max([om1P*q, om1N*q]), omValues)
+        omegas = np.array([0.01])
         if len(omegas) == 1:
             dOmega = 0
         else:

@@ -10,7 +10,7 @@ from tqdm import tqdm
 
 import init_phycalc
 from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
-from fishTools.fileManagement import loadDictFromCSV, REPO_PATH
+from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, readSimulationPickle
 matplotlib.use('Agg')  # non-interactive backend
 
 cmap=sns.color_palette("icefire", as_cmap=True)
@@ -115,36 +115,20 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 1000, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = '18JulyRect'
+newF = 'July30Rect'
 folder = os.path.join(REPO_PATH, f"simulations/savesRect/{newF}/")
-seeds = [0,1,2,3,4,5]
+seeds = [0,1,2,3,4,5,6,7,8]
 fileName = ""
 
 startIter = 0
-endIter = 50000
+endIter = 99000
 plotEvery = 10 #plot every nth iteration
 
 params = loadDictFromCSV(f"{folder}/params.csv")
 
 for seed in seeds:
     path = f"{folder}run{seed}/{fileName}"
-    poss= []
-    orients = []
-    shapes = []
-    counter = 0
-    with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "rb") as f:
-        try:
-            while True:
-                # Load each object until EOFError is raised
-                position, orient, shape = pickle.load(f)
-                poss.append(position)
-                orients.append(orient)
-                shapes.append(shape)
-                counter += 1
-                if counter > endIter:
-                    break
-        except EOFError:
-            pass
+    poss, orients, shapes = readSimulationPickle(f"{path}{seed}.pkl", endIter)
     print("Done reading file")
     poss = np.array(poss)
     orients = np.array(orients)

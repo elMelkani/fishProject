@@ -4,6 +4,8 @@ import matplotlib.pyplot as plt
 from scipy.interpolate import griddata
 import matplotlib.colors as colors
 
+from dedalusFunctions import eqn, plotComponents
+
 # No boundary dynamics
 # Only two boundary conditions: v_r zero at inner and outer radius
 dtype = np.complex128
@@ -12,7 +14,7 @@ Nr = 256
 rInner = 3.0
 rOuter = 20.0
 tStep = 2e-3
-steps = 8000
+steps = 800
 T = steps*tStep
 
 sigma = 1.5 # Noise amplitude
@@ -52,15 +54,13 @@ for i in range(1, 3):
 dPhi = lambda A: 1j*q*A*reci
 dr = lambda A: d3.Differentiate(A, r)
 laplac = lambda A: reci*reci*dPhi(dPhi(A)) + reci*dr(A) + dr(dr(A)) #this is the scalar Laplacian
-# laplac = lambda A: reci*reci*dPhi(dPhi(A)) + reci*dr(A) 
 liftBasis = rBasis.derivative_basis(1)
 lift = lambda A, n: d3.Lift(A, liftBasis, n)
 
 problem = d3.IVP([rho, vR] + taus, namespace=locals())
 
 problem.add_equation("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(dr(vR) + reci*vR) + lift(tau2,-1) = 0")
-problem.add_equation("dt(vR) + lamda*v0*reci*(dPhi(vR)) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR) + lift(tau1,-1) = nR") #
-# problem.add_equation("dt(vPhi) = 0")
+problem.add_equation("dt(vR) + lamda*v0*reci*(dPhi(vR)) + zeta*dr(rho) - kk*(laplac(vR) - reci**2*vR) + lift(tau1,-1) = nR")
 
 S = 0.02
 boolGood = True
@@ -87,9 +87,7 @@ rho['g'] = 0.0*np.random.randn(*rho['g'].shape) + 0.1*np.exp(-(rCoord - rCenter)
 vR['g'] = 0.0*np.random.randn(*vR['g'].shape)
 vPhi['g'] = 0.0*np.random.randn(*vPhi['g'].shape)  # Initialize delvTheta to zero
 
-row = 3
-col = 3
-nAxes = row*col
+
 counter = 0
 delrhoList = []
 delvRList = []
@@ -113,24 +111,11 @@ delvThetaList = np.array(delvThetaList)
 
 boolPlotComponents = True
 if boolPlotComponents:
-    labels = [r'$\delta \rho$', r'$\delta v_r$', r'$\delta v_\theta$']
-    labelType = ['Re', 'Im']
     fieldList = [delrhoList, delvRList, delvThetaList]
-    toSkip = 0
     toPlot = 1000
-    if steps > 5000:
-        stride = steps//toPlot
-    else:
-        stride = 1
+    stride = steps//toPlot if steps > 5000 else 1
 
-    fig, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout=True)
-    for row, temp in enumerate(axes):
-        for col, ax in enumerate(temp):
-            field = fieldList[col][toSkip:].real if row == 0 else fieldList[col][toSkip:].imag
-            c = ax.pcolormesh(rCoord, tList[toSkip:][::stride], field[::stride], norm=colors.CenteredNorm(), shading='auto', cmap='RdBu_r')  # Plot for n(x,t) #cmap='inferno' RdBu_r
-            plt.colorbar(c, ax=ax)
-            ax.set_ylabel('t')
-            ax.set_xlabel(f'{labelType[row]} {labels[col]} ($q = 2\\pi\\times${modeNumber})')
+    fig, axes = plotComponents(fieldList, rCoord, tList, stride, f'($q = 2\\pi\\times${modeNumber})')
     plt.show()
 
 if not boolPlotComponents:

@@ -265,7 +265,8 @@ class shapeAnalysis:
         elif mode == 'normalizedSingleExp' or mode == 'singleExp':
             for i in range(nParams):
                 fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
-        print(f"Optimal fitting powers for mode {mode} fit: {optimalFitPowers}")
+        powStrings = ', '.join(f'{pow:.2f}' for pow in optimalFitPowers)
+        print(f"Optimal fitting powers for mode {mode} fit: {powStrings}")
         self.fitParamsPowerLawCoefs = fittingCoefs
         self.fitParamsPowers = optimalFitPowers
         return fittingCoefs

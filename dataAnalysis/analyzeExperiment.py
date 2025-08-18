@@ -141,8 +141,8 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
     print(f"Saved fit data to {whereToSave}.")
 
 particular = {'Year': 2024, 'Month': "March", 'Day': 1, 'Number': 00, 'Version': 0}
-doForAll = False # Set to False to only do the particular one
-mode = 'normalizedSingleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
+doForAll = True # Set to False to only do the particular one
+mode = 'normalizedDoubleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 whichContour = 'Contours_for_hamptons' # Options: 'raw', 'backgrounded'
 whichCSV = 'vortices' # Options: 'topological', 'vortices'
 
