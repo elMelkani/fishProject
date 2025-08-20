@@ -42,7 +42,7 @@ def getFittingFunction(x, mode, *params):
         if len(x) == 0: #fake value to get symbolic equation
             return 0, r"$(R+i I) e^{{ (i\omega_1-\lambda_1) t }} + (1-R-iI) e^{{ (i\omega_2-\lambda_2) t }}$"
         C1 = params[0] + 1j * params[1]
-        C2 = 1 - params[0] - 1j * params[2]
+        C2 = 1 - params[0] - 1j * params[1]
         functionValues = (C1 * np.exp(1j * params[2] * x - params[3] * x) + C2 * np.exp(1j * params[4] * x - params[5] * x))
         eqn = rf'$({C1:.3e}) e^{{ ({1j*params[2]-params[3]:.3e}) \tau }} + ({C2:.3e}) e^{{ ({1j*params[4]-params[5]:.3e}) \tau }}$'
     return functionValues, eqn
@@ -72,8 +72,8 @@ def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleE
         constraint = ([-np.inf, 0], np.inf)
     elif mode =='doubleExp':
         constraint = ([-np.inf, -np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf) 
-    elif mode == 'normalizedDoubleExp':
-        constraint = ([-np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf)
+    elif mode == 'normalizedDoubleExp': # R, im, omega1, lambda1, omega2, lambda2
+        constraint = ([-10, -10, -np.inf, 0, -np.inf, 0], [10, 10, np.inf, np.inf, np.inf, np.inf])
     argsToPass = (newX, newY, mode)
     result = least_squares(residualsForTimeCorrelation, params0, args = argsToPass, bounds = constraint, method='trf')
     return (result, i)
@@ -106,7 +106,7 @@ def getFit(x, y, whichZero:int, pointsToKeep:int=5000, initParams = None, mode =
             initParams = np.array([0.5, 0.5])
         elif mode =='doubleExp':
             initParams = np.array([0.5, 0.5, 0.5, 1, 1, -1, 1])
-        elif mode == 'normalizedDoubleExp':
+        elif mode == 'normalizedDoubleExp': 
             initParams = np.array([0.5, 0.5, 1, 1, -1, 1])
     (result, fittedTime) = fitZeroesFast(x, y, initParams, whichZero, pointsToKeep, mode)
     complexExpFit = result.x
@@ -238,6 +238,32 @@ def fitPowerLawLinear(x, y, power = None, fixedPower = False, coefPositive = Fal
             print("Coefficient is negative, setting to zero")
             coef = 0
     return (coef, power)
+
+def fitPowerLawNew(x, y, params, func = 'powerLaw', diffBy = 'linear'):
+    if func == 'powerLaw':
+        # The parameters are c, n
+        boundsToGive = ([-np.inf, -np.inf], np.inf)
+    elif func == 'positiveCoefPowerLaw':
+        boundsToGive = ([0, -np.inf], np.inf)
+    result = least_squares(residualsPowerLaw, x0 = params, bounds = boundsToGive, args = (x, y, func, diffBy), method='trf')
+    return result.x, result.cost
+
+def residualsPowerLaw(params, x, y, func = 'powerLaw', diffBy = 'linear'):
+    if func == 'powerLaw':
+        # The parameters are c, n
+        fittingFunctionValues = power_law(x, *params)
+    elif func == 'positiveCoefPowerLaw':
+        # The parameters are c, n
+        fittingFunctionValues = power_law(x, np.abs(params[0]), params[1])
+    if diffBy == 'log': #use only with positiveCoefPowerLaw
+        mask = y > 0
+        x2 = x[mask]  # Remove problematic points to avoid division by zero or invalid operations involving log
+        y2 = y[mask]
+        fittingFunctionValues = power_law(x2, np.abs(params[0]), params[1])
+        diff = np.log(fittingFunctionValues) - np.log(y2)
+    else:
+        diff = fittingFunctionValues - y #difference between y points and prediction
+    return diff
 
 ### for spectral density fitting
 

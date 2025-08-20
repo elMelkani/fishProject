@@ -143,7 +143,7 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
 particular = {'Year': 2024, 'Month': "March", 'Day': 1, 'Number': 00, 'Version': 0}
 doForAll = True # Set to False to only do the particular one
 mode = 'normalizedDoubleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
-whichContour = 'Contours_for_hamptons' # Options: 'raw', 'backgrounded'
+whichContour = 'backgrounded' # Options: 'raw', 'backgrounded'
 whichCSV = 'vortices' # Options: 'topological', 'vortices'
 
 df = pd.read_csv(os.path.join(SHARED_PATH, f"Maxime/csv_files/{whichCSV}.csv"), sep=';')
@@ -161,7 +161,7 @@ for ind, row in df.iterrows():
     rotationIndicator = row['CounterClockwise']
     isClockwise = not(rotationIndicator == 1) # 1 means counter-clockwise, 0 means clockwise
     # deleteAnalysisFolder(eventX)
-    print(eventX)
+    # print(eventX)
     shapeObject, whereToSave = getShapeObject(eventX, gsd, isClockwise)
     done = doAllAnalysis(shapeObject, whereToSave)
     if done == 1:

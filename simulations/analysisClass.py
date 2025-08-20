@@ -615,8 +615,8 @@ class shapeAnalysis:
                     fittingParams, _ = fitDispersion(xxx, yyy, guess, func = 'normalizedLorentzianGeneral', diffBy = 'log')
                     ax.plot(xxx, normalizedLorentzianGeneral(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzianGeneral(*fittingParams))
                     params['naive'].append(fittingParams)
-                    fittingParams, _ = fitDispersion(xxx, yyy, [guess[0], guess[2]], func = 'normalizedLorentzian', diffBy = 'log')
-                    ax.plot(xxx, normalizedLorentzian(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzian(*fittingParams))
+                    # fittingParams, _ = fitDispersion(xxx, yyy, [guess[0], guess[2]], func = 'normalizedLorentzian', diffBy = 'log')
+                    # ax.plot(xxx, normalizedLorentzian(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzian(*fittingParams))
                     
                     for typeType in additionalTypes:
                         if self.returnType() == 'experiment':
@@ -654,7 +654,7 @@ class shapeAnalysis:
         self.dispersionFitParams = params
 
     def figDispersionParams(self):
-        eqn = r"$\sim 1/(|\omega - \omega_0|^{{m}} + \gamma^2)$"
+        eqn = r"$\sim 1/(|\omega - \omega_0|^{{m}} + \gamma^{{m}})$"
         fig, axes = plt.subplots(1, 3, constrained_layout = True, figsize = (6*3,6))
         fig.suptitle(f"Fit parameters for dispersion {eqn}{self.characteristicString}")
         titles = [r'$\omega_0$', r'm', r'$\gamma$']
@@ -662,7 +662,10 @@ class shapeAnalysis:
             paramsTot = np.array(self.dispersionFitParams[key])
             qArray = np.arange(2, paramsTot.shape[0] + 2)
             for i, ax in enumerate(axes):
-                ax.scatter(qArray, paramsTot[:,i], label=key)
+                if i == 0:
+                    ax.scatter(qArray, paramsTot[:,i]*2*np.pi, label=key) # manually fixing factor of 2*pi when converting frequency to angular frequency.
+                else:
+                    ax.scatter(qArray, paramsTot[:,i], label=key)
                 coef, power = fitPowerLaw(qArray, paramsTot[:,i])
                 ax.plot(qArray, coef * qArray**power, linestyle='--', label= rf"{coef:.1e}$n^{{{power:.1f}}}$")
                 ax.set_xlabel("Mode number $n$")

@@ -29,7 +29,15 @@ sde/annulus/test52/*
 sde/annulus/test53/*
 sde/annulus/test54/*
 sde/annulus/test55/*
+sde/annulus/test56/*
 sde/annulus/try/*
+sde/annulus/try2/*
+sde/annulus/try3/*
+sde/annulus/tryLike/*
+sde/annulus/tryLike2/*
+sde/annulus/tryNew/*
+sde/annulus/tryNew2/*
+
 simulations/saves/*
 simulations/savesRect/*
 other/*

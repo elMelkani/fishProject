@@ -6,6 +6,7 @@ import getpass
 import csv
 import pickle
 import numpy as np
+import matplotlib.pyplot as plt
 
 # Determine whether the code is run from local (Mac) or remote machine (Linux)
 if platform == 'darwin':
@@ -59,3 +60,7 @@ def readSimulationPickle(filePath:str, endIter = np.inf) -> tuple:
         except EOFError:
             pass
     return poss, orients, shapes
+
+def figureSaver(fig, axes, name):
+    fig.savefig(name)
+    plt.close(fig)

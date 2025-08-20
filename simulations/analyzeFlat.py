@@ -11,7 +11,7 @@ import sys
 sys.path.append("/Volumes/Home Bartololab3/fishProject")
 
 import init_phycalc
-from fishTools.fileManagement import REPO_PATH, loadDictFromCSV, createFolder, readSimulationPickle
+from fishTools.fileManagement import REPO_PATH, loadDictFromCSV, createFolder, readSimulationPickle, figureSaver
 from fishTools.correlation import timeCorrelation
 from simulations.analysisClass import shapeAnalysis
 from simulations.fishSimulateFunctions import checkUpperBoundary, getUpperBoundary
@@ -19,10 +19,6 @@ from fishTools.fitting import processParameters
 
 pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
-
-def figureSaver(fig, axes, name):
-    fig.savefig(name)
-    plt.close(fig)
 
 def doFitByMode(path, mode):
     fitPath = os.path.join(path, f"{mode}/")
@@ -148,6 +144,9 @@ for seed in seeds:
         shapeObject = shapeAnalysis(correlationData = (correlations, correlationDevs), dt = 1) #the effective iterations will be deduced from the shape data
         shapeObject.isClockwise = False #set to False as a hack to get the right sign for the correlation coefficients
         shapeObject.hQs = hQs.conj() # only needed for welch functions
+        shapeObject.flockSpeed = float(params['v0'])
+        shapeObject.characteristicString = f" [$L_x = {Lx:.2f}$, $T = {int(iterations)}$ iters]"
+        shapeObject.meanRadius = Lx/(2*np.pi) # this is a hack to get the right velocity for plotting of params
     
     if boolNonFitFig:
         figureSaver(*shapeObject.figPower(), f'{path}power') # * unpacks the tuple returned by figPower
@@ -162,10 +161,6 @@ for seed in seeds:
 
         np.save(f'{path}analysis.npy', shapeObject.prepareAnalysisDict())
         print(f"Saved analysis data to {path}.")
-
-    shapeObject.flockSpeed = float(params['v0'])
-    shapeObject.characteristicString = f" [$L_x = {Lx:.2f}$, $T = {int(iterations)}$ iters]"
-    shapeObject.meanRadius = Lx/(2*np.pi) # this is a hack to get the right velocity for plotting of params
 
     doFitByMode(path, 'normalizedDoubleExp')  # 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 
