@@ -59,7 +59,10 @@ def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleE
     Returns:
         result from least_squares as well as the index i at which the whichZero'th zero occurs
     """
-    i = findNthZero(x, y, whichZero) #finds index of the x and y arrays where y has its Nth zero with N = whichZero
+    if whichZero == 0: # if zero is provided it means take the full signal.
+        i = len(x)-1
+    else:
+        i = findNthZero(x, y, whichZero) #finds index of the x and y arrays where y has its Nth zero with N = whichZero
 
     pointsToSkip = math.ceil(i/pointsToKeep) #If pointsToSkip = 1, i.e. when pointsToKeep >= i, then has no effect.
     newX = (x[0:i])[::pointsToSkip]
@@ -163,6 +166,8 @@ def residualsForTimeCorrelation(params, x, y, mode = 'doubleExp'):
     residuals1d[0:residuals1d.size:2] = diff.real #:2 at end -> means we are adding at every other element
     residuals1d[1:residuals1d.size:2] = diff.imag # in this way we have residuals = [ diffReal[0], diffImag[0], diffReal[1], diffImag[1], ...]
     return residuals1d
+
+### power law
 
 def power_law(x, c, n):
     return c * np.power(x, n)

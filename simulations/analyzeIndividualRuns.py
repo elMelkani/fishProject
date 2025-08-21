@@ -21,10 +21,11 @@ pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
 
 ####CHANGE THESE:
-runType = 'saves' # Options: 'saves' and 'savesRect'
-newF = 'may14'
+runType = 'savesRect' # Options: 'saves' and 'savesRect'
+newF = 'July30Rect'
 seeds = np.arange(9,12) # 0 to 11
-# seeds = [0,1,2]
+seeds = [6]
+mode = 'normalizedDoubleExp'
 
 def makeNiceRoundShapeObject(shapes, speed, modeMax):
     shapeObject = shapeAnalysis(shapes = shapes, dt = 1) #the effective iterations will be deduced from the shape data
@@ -138,18 +139,7 @@ fileNamePrefix = ""
 
 boolNonFitFig = False
 
-# polarizationThreshold = 0.35
-# millingThreshold = 0.35
-# shapeFractionThreshold = 0.95
-
-# writeRowsToCSV(f"{runFolder}analyses.csv", [["seed", "startIter", "endIter", "goodness"]], writeMode='a')
-
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
-
-"""
-
-mode = 'normalizedDoubleExp'
-"""
 
 manualFile = f'{runFolder}analysesManual.csv'
 if os.path.exists(manualFile):
@@ -195,7 +185,7 @@ for seed in seeds:
             # writeRowsToCSV(f"{runFolder}analyses.csv", [[seed, startIter, finalIter, 1]], writeMode = 'a')
             pass
 
-        shapes = np.array(shapes[startIter:finalIter])
+        shapes = shapes[startIter:finalIter]
         if runType == 'saves':
             modeMin, modeMax = 2, 250
             shapeObject = makeNiceRoundShapeObject(shapes, float(params['v0']), modeMax)
@@ -206,9 +196,9 @@ for seed in seeds:
 
     if boolNonFitFig:
         # shapeObject.figRawShapes(path)
-        figureSaver(*shapeObject.figPower(), f'{path}power') # * unpacks the tuple returned by figPower
+        figureSaver(*shapeObject.figPower(), f'{path}power') # '*' unpacks the tuple returned by figPower
         # figureSaver(*shapeObject.figMorphology(), f'{path}morphology') 
-        ppQs = np.arange(2, modeMax, 1) #in intervals of 10
+        ppQs = np.arange(2, shapeObject.modeMax, 1) #in intervals of 10
         figureSaver(*shapeObject.figDispersion(normalizeBy = 'area'), f'{path}dispersion_area') 
         figureSaver(*shapeObject.figDispersion(normalizeBy = 'max'), f'{path}dispersion_max') 
         figureSaver(*shapeObject.figDispersion(normalizeBy = 'max', type = 'welch'), f'{path}dispersion_welch_max') 
@@ -218,10 +208,10 @@ for seed in seeds:
         figureSaver(*shapeObject.figDispersionParams(), f'{path}dispersion_fits') 
         print('Figures saved, now fitting correlations...')
 
-    ppQs = np.arange(2, modeMax, 1)
+    ppQs = np.arange(2, shapeObject.modeMax, 1)
     types = [{'typeName': 'naive', 'fractionToTake':0.5}, {'typeName': 'normalizedWelch', 'nSegments': 8}]
     shapeObject.figDispersionSlices(path, normalizeBy = 'max', particularQs = ppQs, additionalTypes = types)
     figureSaver(*shapeObject.figDispersionParams(), f'{path}dispersion_fits') 
     np.save(f'{path}analysis.npy', shapeObject.prepareAnalysisDict())
 
-    doFitByMode(path, 'normalizedDoubleExp')  # 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
+    doFitByMode(path, mode)  # 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'

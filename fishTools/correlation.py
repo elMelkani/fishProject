@@ -9,11 +9,11 @@ import scipy.fft as sfft
 
 def divideForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, window = 'hann'):
     """ 
-    Divides the input signal into segments for Welch's method.
+    Finds parameters to divide the input signal into segments for Welch's method.
 
     Parameters:
         nSegments: The number of segments to divide the signal into. If this is None, the function will check value of nperseg.
-        nperseg: The length of each segment. If None, it will use nSegments = 4.
+        nperseg: The length of each segment. If this is also None, it will use nSegments = 4.
         overlapFraction: The fraction of overlap between segments (0 ≤ overlapFraction < 1).
         window: The window function to apply to each segment ('hann' or None for no window). Use hann to correct for edge effects.
     """
@@ -45,16 +45,57 @@ def divideForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, w
     # Note: window is not normalized here since we do not care about its energy contribution as long as it is equal for all segments.
     return step, nperseg, win
 
-def normalizeDispersion(dispersion, normalizeBy = None):
-    if normalizeBy is None:
-        normalizer = 1
-    elif normalizeBy == 'area':
-        normalizer = np.sum(dispersion)
-    elif normalizeBy == 'max':
-        normalizer = np.max(dispersion)
-    return dispersion/normalizer  # Normalize the average power spectrum
+def getSegmentsForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, window = 'hann'):
+    """ 
+    Divides the input signal into segments for Welch's method.
+
+    Parameters:
+        nSegments: The number of segments to divide the signal into. If this is None, the function will check value of nperseg.
+        nperseg: The length of each segment. If this is also None, it will use nSegments = 4.
+        overlapFraction: The fraction of overlap between segments (0 ≤ overlapFraction < 1).
+        window: The window function to apply to each segment ('hann' or None for no window). Use hann to correct for edge effects.
+    """
+    step, nperseg, win = divideForWelch(x, nSegments, nperseg, overlapFraction, window)
+
+    segments = []
+    i = 0
+    while True:
+        start = i * step
+        if start >= len(x):
+            break
+        seg = x[start:start + nperseg]
+        if len(seg) < nperseg:
+            if nSegments is not None:
+                # Shouldn't happen if everything is aligned
+                print(f"Warning: Segment {i} is shorter than nperseg. Length: {len(seg)}")
+            seg = np.pad(seg, (0, nperseg - len(seg)))
+        seg = seg.flatten() * win.flatten()
+        segments.append(seg)
+        i += 1
+    return segments
 
 ### Time correlation functions:
+
+def timeCorrelationWelchSegments(segments):
+    """
+    Estimate the time-correlation of a signal using Welch-like segment averaging on segments of the signal.
+    Returns:
+        R_mean : mean autocorrelation
+        R_std  : standard deviation of autocorrelation across segments
+    """
+
+    outputs = []
+    for seg in segments:
+        acf = timeCorrelation(seg)
+        acf /= acf[0]  # Normalize #removed because sometimes illegal value due to too much padding i think.
+        outputs.append(acf)
+
+    outputs = np.array(outputs)
+    mean = np.mean(outputs, axis=0)
+    stdReal = np.std(outputs.real, axis=0)
+    stdImag = np.std(outputs.imag, axis=0)
+
+    return mean, stdReal + 1j * stdImag
 
 def timeCorrelation(x):
     """
@@ -73,70 +114,73 @@ def timeCorrelation(x):
     normalizer = np.linspace(n, 1, num=n, endpoint=True) # Generates [n, n-1, ..., 1], this is required because of scipy's generated fft.
     return correlation[n-1:]/normalizer #Returns only non-negative lags.
 
-def timeCorrelationWelch_core(x, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann'):
-    """
-    Estimate the time-correlation of a signal using Welch-like segment averaging.
-    Returns:
-        R_mean : mean autocorrelation
-        R_std  : standard deviation of autocorrelation across segments
-    """
-    step, nperseg, win = divideForWelch(x, nSegments, nperseg, overlapFraction, window)
-
-    segments = []
-    for i in range(nSegments):
-        start = i * step
-        seg = x[start:start + nperseg]
-        if len(seg) < nperseg:
-            # Shouldn't happen if everything is aligned
-            print(f"Warning: Segment {i} is shorter than nperseg. Length: {len(seg)}")
-            seg = np.pad(seg, (0, nperseg - len(seg)))
-        seg = seg.flatten() * win.flatten()
-        acf = timeCorrelation(seg)
-        acf /= acf[0]  # Normalize
-        segments.append(acf)
-
-    segments = np.array(segments)
-    mean = np.mean(segments, axis=0)
-    stdReal = np.std(segments.real, axis=0)
-    stdImag = np.std(segments.imag, axis=0)
-
-    return mean, stdReal + 1j * stdImag
-
 def timeCorrelationWelch(x, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann'):
-    mean, _ = timeCorrelationWelch_core(x, nSegments, nperseg, overlapFraction, window)
+    segments = getSegmentsForWelch(x, nSegments, nperseg, overlapFraction, window)
+    mean, std = timeCorrelationWelchSegments(segments)
     return mean
 
 ### Spectral density functions:
+
+def dispersionWelchSegments(segments,  samplingRate = 1, normalizeBy = None):
+    """
+    Estimate the spectral density of a signal using Welch-like segment averaging on segments of the signal.
+    Returns:
+        P_mean : mean spectral density
+        P_std  : standard deviation of spectral density across segments
+    """
+    outputs = []
+    for seg in segments:
+        fftSeg = sfft.fft(seg)
+        power = np.abs(fftSeg)**2
+
+        norm_factor = np.sum(np.abs(seg)**2) # Normalize by power at lag zero (i.e., segment energy)
+        power /= norm_factor  # <- per-segment normalization
+        outputs.append(power)
+
+    outputs = np.array(outputs)
+    P_avg = np.mean(outputs, axis=0)
+    P_avg_shifted = sfft.fftshift(P_avg)
+    P_avg_shifted_normalized = normalizeDispersion(P_avg_shifted, normalizeBy)
+
+    P_std = np.std(outputs.real, axis=0)
+    P_std_shifted = sfft.fftshift(P_std)
+
+    nperseg = len(segments[0])  # Assuming all segments have the same length
+    f_shifted = sfft.fftshift(sfft.fftfreq(nperseg, d=1/samplingRate))
+
+    return P_avg_shifted_normalized, P_std_shifted, f_shifted
+
+def normalizeDispersion(dispersion, normalizeBy = None):
+    if normalizeBy is None:
+        normalizer = 1
+    elif normalizeBy == 'area':
+        normalizer = np.sum(dispersion)
+    elif normalizeBy == 'max':
+        normalizer = np.max(dispersion)
+    return dispersion/normalizer  # Normalize the average power spectrum
 
 def normalizedDispersionWelch_core(x, samplingRate = 1, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann', normalizeBy = None):
     """
     Estimate the spectral density of a signal using Welch-like segment averaging.
     We shall be normalizing the spectral density of each segment before averaging.
     """
-    step, nperseg, win = divideForWelch(x, nSegments, nperseg, overlapFraction, window)
+    segments = getSegmentsForWelch(x, nSegments, nperseg, overlapFraction, window)
 
-    segments = []
-    for i in range(nSegments):
-        start = i * step
-        seg = x[start:start + nperseg]
-        if len(seg) < nperseg:
-            # Shouldn't happen if everything is aligned
-            print(f"Warning: Segment {i} is shorter than nperseg. Length: {len(seg)}")
-            seg = np.pad(seg, (0, nperseg - len(seg)))
-        seg = seg.flatten() * win.flatten()
+    outputs = []
+    for seg in segments:
         fftSeg = sfft.fft(seg)
         power = np.abs(fftSeg)**2
 
         norm_factor = np.sum(np.abs(seg)**2) # Normalize by power at lag zero (i.e., segment energy)
         power /= norm_factor  # <- per-segment normalization
-        segments.append(power)
+        outputs.append(power)
 
-    segments = np.array(segments)
-    P_avg = np.mean(segments, axis=0)
+    outputs = np.array(outputs)
+    P_avg = np.mean(outputs, axis=0)
     P_avg_shifted = sfft.fftshift(P_avg)
     P_avg_shifted_normalized = normalizeDispersion(P_avg_shifted, normalizeBy)
 
-    P_std = np.std(segments.real, axis=0)
+    P_std = np.std(outputs.real, axis=0)
     P_std_shifted = sfft.fftshift(P_std)
 
     f_shifted = sfft.fftshift(sfft.fftfreq(nperseg, d=1/samplingRate))
