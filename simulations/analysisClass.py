@@ -219,13 +219,13 @@ class shapeAnalysis:
             elif mode == 'normalizedDoubleExp' or mode == 'normalizedSingleExp':
                 corr = self.correlations[i] / self.correlations[i][0] #normalize the correlation by the first point
             if inits is None: # we guess some initial conditions
-                if nParams == 3:
+                if mode == 'singleExp':
                     initParams = np.array([corr[0].real, 1, 1])
                 elif nParams == 7:
                     initParams = np.array([corr[0].real, corr[0].real, 0, 1, 1, -1, 1])
                 elif nParams == 6:
                     initParams = np.array([0.5, 0.1, 1, 1, -1, 1])
-                elif nParams == 2:
+                elif mode == 'normalizedSingleExp':
                     initParams = np.array([1, 1])
             else:
                 initParams = inits[i-2] #conventionally inits provided start from mode 2
@@ -663,9 +663,8 @@ class shapeAnalysis:
             qArray = np.arange(2, paramsTot.shape[0] + 2)
             for i, ax in enumerate(axes):
                 if i == 0:
-                    ax.scatter(qArray, paramsTot[:,i]*2*np.pi, label=key) # manually fixing factor of 2*pi when converting frequency to angular frequency.
-                else:
-                    ax.scatter(qArray, paramsTot[:,i], label=key)
+                    paramsTot[:,i] = paramsTot[:,i]*2*np.pi # manually fixing factor of 2*pi when converting frequency to angular frequency.
+                ax.scatter(qArray, paramsTot[:,i], label=key)
                 coef, power = fitPowerLaw(qArray, paramsTot[:,i])
                 ax.plot(qArray, coef * qArray**power, linestyle='--', label= rf"{coef:.1e}$n^{{{power:.1f}}}$")
                 ax.set_xlabel("Mode number $n$")

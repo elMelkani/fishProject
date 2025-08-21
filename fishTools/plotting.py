@@ -265,11 +265,9 @@ def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, pl
             ax.set_title(val)
     return ax, start, end
 
-#TODO: get list of maxes from dispersion calculations
-
 def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-", alpha = 1.0):
     usedLabels = set()
-    colorCounter = 0
+    colorCounter = -1 # will become 0 with the first iteration
     for i, label in enumerate(labels):
         if label not in usedLabels:
             colorCounter += 1

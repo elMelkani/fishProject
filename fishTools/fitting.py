@@ -73,7 +73,11 @@ def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleE
     elif mode =='doubleExp':
         constraint = ([-np.inf, -np.inf, -np.inf, -np.inf, 0, -np.inf, 0], np.inf) 
     elif mode == 'normalizedDoubleExp': # R, im, omega1, lambda1, omega2, lambda2
-        constraint = ([-10, -10, -np.inf, 0, -np.inf, 0], [10, 10, np.inf, np.inf, np.inf, np.inf])
+        boundForAmp = 10
+        constraint = ([-boundForAmp, -boundForAmp, -np.inf, 0, -np.inf, 0], [boundForAmp, boundForAmp, np.inf, np.inf, np.inf, np.inf])
+        for jj in range(2):
+            params0[jj] = 0.99*boundForAmp if params0[jj] > boundForAmp else params0[jj] # Ensure the initial guess for R is within bounds
+            params0[jj] = -0.99*boundForAmp if params0[jj] < -boundForAmp else params0[jj]
     argsToPass = (newX, newY, mode)
     result = least_squares(residualsForTimeCorrelation, params0, args = argsToPass, bounds = constraint, method='trf')
     return (result, i)
@@ -283,7 +287,7 @@ def fitDispersion(x, y, params, func = 'normalizedLorentzianGeneral', diffBy = '
     if func == 'normalizedLorentzian':
         boundsToGive = ([-np.inf, 0], np.inf)
     elif func == 'normalizedLorentzianGeneral':
-        boundsToGive = ([-np.inf, 0, 0], np.inf)
+        boundsToGive = ([-np.inf, 0, 0], [np.inf, 12, np.inf])
     result = least_squares(residualsForDispersion, x0 = params, bounds = boundsToGive, args=(x, y, func, diffBy), method='trf')
     return result.x, result.cost
 

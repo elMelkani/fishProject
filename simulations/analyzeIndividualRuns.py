@@ -23,7 +23,7 @@ colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
 ####CHANGE THESE:
 runType = 'saves' # Options: 'saves' and 'savesRect'
 newF = 'may14'
-seeds = range(12) # 0 to 11
+seeds = np.arange(9,12) # 0 to 11
 # seeds = [0,1,2]
 
 def makeNiceRoundShapeObject(shapes, speed, modeMax):
@@ -115,7 +115,7 @@ def doFitByMode(path, mode):
     print(f"Done making plots for {fitPath}")
 
     fig, axes = shapeObject.figParams(mode)
-    plt.show()
+    # plt.show()
     figureSaver(fig, axes, rf'{fitPath}params')
 
     analysisDict = shapeObject.prepareFitDict()
