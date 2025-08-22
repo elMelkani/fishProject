@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+from encodings.punycode import T
 import matplotlib.pyplot as plt
 import numpy as np
 import math
@@ -167,7 +168,8 @@ def plotAutocorrelation(ax, tSequence, correlation, fittedTime = None, fitter = 
                 ax.axvline(xPoint, **style)
     return ax
 
-def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitters = None, plotUntils = None, pointsToPlot = None, deviations = None, **kwargs):
+#TODO: in the future provide only dt and not tSequence since correlations may be of different lengths.
+def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitters = None, plotUntils = None, pointsToPlot = None, deviations = None, dt = None, **kwargs):
     """
     Plots many autocorrelation(t) arrays along with possible fits
 
@@ -179,7 +181,7 @@ def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitt
     """
     for i, ax in enumerate(axes):
 
-        if i >= correlations.shape[0]: #we were given more axes than we have data
+        if i >= len(correlations): #we were given more axes than we have data
             break
         end = -1 #temporary value of plotUntil
         k2 = kwargs.copy()
@@ -188,10 +190,14 @@ def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitt
             end = plotUntils[i]
         if deviations is not None: #add deviations to the dict to be passed
             k2["deviations"] = deviations[i][:end]
-        if fittedTimes is None or fitters is None:
-            ax = plotAutocorrelation(ax, tSequence[:end], correlations[i][:end], pointsToPlot, **k2)
+        if tSequence is None and dt is not None:
+            tS = np.linspace(0, correlations[i].shape[0]*dt, correlations[i].shape[0], endpoint = False) #array of time points will have same size as iterations
         else:
-            ax = plotAutocorrelation(ax, tSequence[:end], correlations[i][:end], fittedTimes[i], fitters[i][:end], pointsToPlot, **k2)
+            tS = tSequence
+        if fittedTimes is None or fitters is None:
+            ax = plotAutocorrelation(ax, tS[:end], correlations[i][:end], pointsToPlot, **k2)
+        else:
+            ax = plotAutocorrelation(ax, tS[:end], correlations[i][:end], fittedTimes[i], fitters[i][:end], pointsToPlot, **k2)
 
     return axes
 

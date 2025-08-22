@@ -68,6 +68,9 @@ def getSegmentsForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0
             if nSegments is not None:
                 # Shouldn't happen if everything is aligned
                 print(f"Warning: Segment {i} is shorter than nperseg. Length: {len(seg)}")
+            if len(seg) == 0:
+                print("Segment of zero length. Skipping.")
+                break
             seg = np.pad(seg, (0, nperseg - len(seg)))
         seg = seg.flatten() * win.flatten()
         segments.append(seg)
@@ -87,8 +90,12 @@ def timeCorrelationWelchSegments(segments):
     outputs = []
     for seg in segments:
         acf = timeCorrelation(seg)
-        acf /= acf[0]  # Normalize #removed because sometimes illegal value due to too much padding i think.
-        outputs.append(acf)
+        if acf[0] != 0:
+            acf /= acf[0]  # Normalize #removed because sometimes illegal value due to too much padding i think.
+            outputs.append(acf)
+        else:
+            print("Warning: Zero lag value of autocorrelation is zero (probably a segment of all zeros), skipping this segment.")
+            # print(seg)
 
     outputs = np.array(outputs)
     mean = np.mean(outputs, axis=0)
@@ -121,7 +128,7 @@ def timeCorrelationWelch(x, nSegments = 8, nperseg = None, overlapFraction = 0.5
 
 ### Spectral density functions:
 
-def dispersionWelchSegments(segments,  samplingRate = 1, normalizeBy = None):
+def dispersionWelchSegments(segments, samplingRate = 1, normalizeBy = None):
     """
     Estimate the spectral density of a signal using Welch-like segment averaging on segments of the signal.
     Returns:

@@ -1,0 +1,46 @@
+\newcommand{\papertitle}{Fish school fluctuations}
+\newcommand{\acktext}{}
+
+%Brackets that size automatically:
+\DeclarePairedDelimiter\parens{\lparen}{\rparen}
+\DeclarePairedDelimiter\abs{\lvert}{\rvert}
+\DeclarePairedDelimiter\norm{\lVert}{\rVert}
+\DeclarePairedDelimiter\floor{\lfloor}{\rfloor}
+\DeclarePairedDelimiter\ceil{\lceil}{\rceil}
+\DeclarePairedDelimiter\braces{\lbrace}{\rbrace}
+\DeclarePairedDelimiter\bracks{\lbrack}{\rbrack}
+\DeclarePairedDelimiter\angles{\langle}{\rangle}
+
+\newcommand{\eqnref}[1]{Eq.~\eqref{#1}}
+\newcommand{\Equationref}[1]{Equation~\eqref{#1}}
+\newcommand{\appref}[1]{Appendix~\ref{#1}}
+\newcommand{\subfiglabel}[1]{{(#1)}}
+\newcommand{\figref}[1]{Fig.~\ref{#1}}
+\newcommand{\subfigref}[2]{\figref{#1}\subfiglabel{#2}}
+\newcommand{\secref}[1]{Sec.~\ref{#1}}
+
+\newcommand{\iunit}{\mathrm{i}\mkern1mu} % imaginary i in roman and with correct spacing
+\newcommand{\bs}[1]{\boldsymbol{#1}}
+\newcommand{\vb}[1]{\mathbf{#1}}
+\newcommand{\rea}{\operatorname{Re}}
+\newcommand{\ima}{\operatorname{Im}}  
+\newcommand{\ket}[1]{{| #1 \rangle}}
+\newcommand{\bra}[1]{{\langle #1 |}}
+\newcommand{\expect}[1]{{\langle #1 \rangle}} % I should use angles instead
+
+\newcommand{\blue}[1]{{\color{blue}  #1}}
+\newcommand{\red}[1]{{\color{red}  #1}}
+
+%Article specific macros:
+
+% \DeclareMathOperator{\Tr}{Tr} % for trace
+% \newcommand{\sgn}{\operatorname{sgn}}  
+% \newcommand{\ft}{\widehat}
+% \newcommand\omA{\Omega^{+}}
+% \newcommand\omB{\Omega^{-}}
+% \newcommand\id{\mathbb{I}_n}
+
+%Paths:
+\newcommand{\expFiguresPath}{../../../Shared Bartololab3/Abhijeet/dataAnalysisResults}
+\newcommand{\simMillingFiguresPath}[1]{../simulations/saves/#1/total/}
+\newcommand{\simPolarizedFiguresPath}[1]{../simulations/savesRect/#1/}

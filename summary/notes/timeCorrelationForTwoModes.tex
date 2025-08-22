@@ -1,0 +1,28 @@
+\section{Correlation functions}
+
+The other two roots are the complex-conjugates $\Omega_1^*$ and $\Omega_2^*$.
+Using the residue theorem we have
+\begin{align}
+	\frac{C(q,t)}{v_0^2 \Delta} &= \int_{-\infty}^{+\infty} \frac{e^{-\iunit v_0 q_x t} e^{-\iunit \Tilde \omega t}\odif{\Tilde\omega} }{(\Tilde \omega -\Omega_1) (\Tilde \omega -\Omega_2)(\Tilde \omega -\Omega_1^*)(\Tilde \omega -\Omega_2^*)},\\
+	&= -2\pi \iunit \bracks*{\operatorname{residue}(\Omega_1) + \operatorname{residue}(\Omega_2)},\\
+	&= - 2\pi \iunit \frac{e^{-\iunit v_0 q_x t}}{\Omega_1 - \Omega_2} \bigg [\frac{e^{-\iunit \Omega_1 t}}{(\Omega_1 - \Omega_1^*)(\Omega_1 - \Omega_2^*)}\nonumber\\
+	&- \frac{e^{-\iunit \Omega_2 t}}{(\Omega_2 - \Omega_1^*)(\Omega_2 - \Omega_2^*)}\bigg],\\
+	&= \frac{\pi e^{-\iunit v_0 q_x t}}{\Omega_1 - \Omega_2} \bigg [\frac{-e^{-\iunit \Omega_1 t}}{(\Omega_1 - \Omega_2^*)\ima \Omega_1 } + \frac{e^{-\iunit \Omega_2 t}}{(\Omega_2 - \Omega_1^*)\ima \Omega_2 }\bigg].
+\end{align}
+The power spectrum, or the equal time correlation function, simplifies further,
+\begin{align}
+	\frac{P(q)}{v_0^2 \Delta} &= \frac{C(q,0)}{v_0^2 \Delta},\\
+	&= \frac{-\pi\bracks*{\ima \Omega_1 + \ima \Omega_2}}{|\Omega_1 - \Omega_2^*|^2 \ima(\Omega_1)\ima(\Omega_2)}.
+\end{align}
+These equations hold true regardless of the details of the equation for $h(q,t)$ as long as it is second order in time.
+
+The leading order $q$ dependence of the power spectrum can be extracted by using the following observations:
+\begin{align}
+	\ima \Omega_i &\sim \mathcal{O}(q^2),\\
+	|\Omega_1 - \Omega_2^*|^2 &\sim \mathcal{O}(q^2),
+\end{align}
+and hence,
+\begin{equation}
+	P(q) \sim q^{-4}.
+\end{equation}
+This scaling is under the assumption that $q^{-1}$ is the longest length scale in the system, i.e., it only holds for very small values of $q$.

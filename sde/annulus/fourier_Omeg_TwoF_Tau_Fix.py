@@ -15,6 +15,13 @@ from fishTools.fitting import fitPowerLawLinear, fitPowerLawNew
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
 
+"""
+DID NOT WORK WITH ONE + TWO BC (IE DIFFUSION ELIMINATED)
+DID NOT WORK WITH TWO + TWO EITHER
+
+REMOVED DRVR NOW.
+"""
+
 # def eqn(lhs, rhs, tauIndices = [], tauLifts = []):
 #     string = ""
 #     for i, tau in enumerate(tauIndices):
@@ -70,13 +77,14 @@ def computeFields(params): #computes with new bc
     rhorr = dr(rhor) + lift(tau4, -1)
 
     dicty = {**locals(), 'v0': v0, 'rho0': rho0, 'zeta': zeta, 'lamda': lamda, 'kk': kk, 'alpha': alpha, 'beta': beta, 'gamma': gamma, 'dd': dd} #combine local variables with some of the global ones
-    problem = d3.LBVP([rho, vR, tau1, tau2, tau3], namespace = dicty)
+    problem = d3.LBVP([rho, vR, tau1, tau2, tau3, tau4], namespace = dicty)
 
     kTerm = 'kk*(reci*reci*dPhi(dPhi(vR)) + reci*vRr + vRrr - reci**2*vR)'
     diffTerm = 'dd*(reci*reci*dPhi(dPhi(rho)) + reci*rhor + rhorr)'
     diffNoise = 'dr(denR) + reci*(denR + dPhi(denPhi))'
 
-    problem.add_equation("dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(vRr + reci*vR)= 0") # 
+    problem.add_equation(f"dt(rho) + v0*reci*dPhi(rho) + rho0*reci*vR + rho0*logR*(reci*vR) - {diffTerm} = 0") # vRr + 
+    problem.add_equation("dr(rho)(r=rInner) = -rho0/rInner")
     problem.add_equation("dr(rho)(r=rOuter) = -rho0/rOuter")
     problem.add_equation("dt(vR) + lamda*v0*reci*(dPhi(vR)) + zeta*rhor - kk*(reci*reci*dPhi(dPhi(vR)) + reci*vRr + vRrr - reci**2*vR) = nR")
     problem.add_equation("vR(r=rInner) = 0")
@@ -150,7 +158,7 @@ if __name__ == "__main__":
     saveEnsemble = True
     plotEnsemble = True
 
-    newF = 'fix2'
+    newF = 'fix3Logless'
     folder = os.path.join(REPO_PATH, f"sde/annulus/{newF}/")
     createFolder(folder) #makes folder only if it does not already exist
     createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
@@ -188,7 +196,7 @@ if __name__ == "__main__":
             ax.set_ylabel(r"$\langle |h(q,\omega)|^2 \rangle$")
             ax.axvline(x = om1P*q, color = 'black', linestyle=':')
             ax.axvline(x = om1N*q, color = 'black', linestyle=':')
-        for outerRadius in [5000, 50000]:
+        for outerRadius in [30000, 50000, 100000]:
         # for outerRadius in [100]:
             modeNumber = int(outerRadius*q) 
             params = (outerRadius, rInner, q)

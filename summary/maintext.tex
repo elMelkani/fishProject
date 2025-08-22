@@ -1,0 +1,79 @@
+%Compile this document
+
+\documentclass[aps, pre, reprint, onecolumn, floatfix, superscriptaddress, longbibliography, groupedaddress]{revtex4-2}
+\pdfoutput=1
+%compress reprint
+
+\usepackage{amsmath, amssymb}
+%\bibliographystyle{apsrev4-2}
+
+%\setcitestyle{numbers,square,comma}
+%\setcitestyle{authoryear,square,aysep={},yysep={;}}
+
+\usepackage{graphicx}
+\usepackage[dvipsnames]{xcolor}
+
+% nicer tables
+\usepackage{booktabs}
+\newcommand{\ra}[1]{\renewcommand{\arraystretch}{#1}}
+\usepackage{siunitx}
+
+%\usepackage{cleveref} %to refer to multiple equations together
+\usepackage{mathtools} %for easy brackets
+\usepackage{derivative} %for derivatives
+\usepackage{subcaption} % for subfigures
+
+\usepackage{hyperref}
+\hypersetup{
+breaklinks=true,
+colorlinks=true,
+linkcolor=blue,
+filecolor=magenta,      
+urlcolor=Mulberry,
+citecolor=magenta,
+pdftitle={Fish school fluctuations},
+}
+
+\AtBeginDocument{
+  \heavyrulewidth=.08em
+  \lightrulewidth=.06em
+  \cmidrulewidth=.03em
+  \belowrulesep=.65ex
+  \belowbottomsep=0pt
+  \aboverulesep=.4ex
+  \abovetopsep=0pt
+  \cmidrulesep=\doublerulesep
+  \cmidrulekern=.5em
+  \defaultaddspace=.5em
+  }
+
+\input{macros}
+
+\begin{document}
+\title{\papertitle}
+\input{authors}
+
+\begin{abstract}
+  \input{abstract_text}
+\end{abstract}
+
+\maketitle
+
+\input{notes/intro}
+\input{notes/powerSpectrum}
+\input{notes/spectralDensity}
+
+% \begin{acknowledgments}
+%   \acktext
+% \end{acknowledgments}
+
+\appendix
+\setcounter{figure}{0}
+\renewcommand{\thefigure}{A\arabic{figure}}
+% \input{supplementary_text}
+
+\bibliography{references}
+
+\input{methods}
+
+\end{document}

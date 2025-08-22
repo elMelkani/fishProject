@@ -61,10 +61,11 @@ def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleE
     """
     if whichZero == 0: # if zero is provided it means take the full signal.
         i = len(x)-1
+        pointsToSkip = 1
     else:
         i = findNthZero(x, y, whichZero) #finds index of the x and y arrays where y has its Nth zero with N = whichZero
+        pointsToSkip = math.ceil(i/pointsToKeep) #If pointsToSkip = 1, i.e. when pointsToKeep >= i, then has no effect.
 
-    pointsToSkip = math.ceil(i/pointsToKeep) #If pointsToSkip = 1, i.e. when pointsToKeep >= i, then has no effect.
     newX = (x[0:i])[::pointsToSkip]
     newY = (y[0:i])[::pointsToSkip]
 
