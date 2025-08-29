@@ -24,8 +24,8 @@ colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
 runType = 'savesRect' # Options: 'saves' and 'savesRect'
 newF = 'July30Rect'
 seeds = np.arange(9,12) # 0 to 11
-seeds = [6]
-mode = 'normalizedDoubleExp'
+seeds = np.arange(0,9)
+mode = 'normalizedSingleExp'
 
 def makeNiceRoundShapeObject(shapes, speed, modeMax):
     shapeObject = shapeAnalysis(shapes = shapes, dt = 1) #the effective iterations will be deduced from the shape data
@@ -208,10 +208,10 @@ for seed in seeds:
         figureSaver(*shapeObject.figDispersionParams(), f'{path}dispersion_fits') 
         print('Figures saved, now fitting correlations...')
 
-    ppQs = np.arange(2, shapeObject.modeMax, 1)
-    types = [{'typeName': 'naive', 'fractionToTake':0.5}, {'typeName': 'normalizedWelch', 'nSegments': 8}]
-    shapeObject.figDispersionSlices(path, normalizeBy = 'max', particularQs = ppQs, additionalTypes = types)
-    figureSaver(*shapeObject.figDispersionParams(), f'{path}dispersion_fits') 
-    np.save(f'{path}analysis.npy', shapeObject.prepareAnalysisDict())
+        ppQs = np.arange(2, shapeObject.modeMax, 1)
+        types = [{'typeName': 'naive', 'fractionToTake':0.5}, {'typeName': 'normalizedWelch', 'nSegments': 8}]
+        shapeObject.figDispersionSlices(path, normalizeBy = 'max', particularQs = ppQs, additionalTypes = types)
+        figureSaver(*shapeObject.figDispersionParams(), f'{path}dispersion_fits') 
+        np.save(f'{path}analysis.npy', shapeObject.prepareAnalysisDict())
 
     doFitByMode(path, mode)  # 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'

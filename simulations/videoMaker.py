@@ -3,10 +3,12 @@ import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 import os
-import pickle
 import seaborn as sns
 import matplotlib.colors as mcolors
 from tqdm import tqdm
+
+import sys
+sys.path.append("/Volumes/Home Bartololab3/fishProject")
 
 import init_phycalc
 from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
@@ -30,9 +32,9 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
 
     #SET UP FIGURE
     if Ly > Lx:
-        figSize = (10*Lx/Ly, 10)
+        figSize = (8*Lx/Ly, 8)
     else:
-        figSize = (10, 10*Ly/Lx)
+        figSize = (8, 8*Ly/Lx)
     fig, ax= plt.subplots(constrained_layout=True, figsize = figSize)
     ax.set_xlim([0, Lx])
     ax.set_ylim([0, Ly])
@@ -112,10 +114,10 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     iterator = tqdm(np.arange(startIter, endIter - startIter, plotEvery), ascii=True)
     anim = FuncAnimation(fig, animate, iterator, interval = 0.5, blit = True)
 
-    anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 1000, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
+    anim.save(f"{path}contour.mp4", writer = 'ffmpeg', fps = 20, dpi = 400, extra_args=['-vcodec', 'libx264', '-preset', 'ultrafast']) # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = 'July30Rect'
+newF = 'Aug27Rect'
 folder = os.path.join(REPO_PATH, f"simulations/savesRect/{newF}/")
 seeds = [0,1,2,3,4,5,6,7,8]
 fileName = ""

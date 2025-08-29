@@ -53,7 +53,7 @@ def isValidCombination(combination):
         return False
     return True
 
-def getDictofInfos(df, categoryDict, queries, whichFit = 'double'):
+def getDictofInfos(df, categoryDict, queries, whichFit = 'double', labelOptions = []):
     infoDict = {
         'labelStrings': [],
         'gsds': []
@@ -67,7 +67,7 @@ def getDictofInfos(df, categoryDict, queries, whichFit = 'double'):
         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
         folder = eventX.path_to_save / 'dataAnalysisBackground'
         if whichFit == 'double':
-            toLoad = folder / 'analysis.npy'
+            toLoad = folder / 'analysis.npy' #TODO: generalize this
         elif whichFit == 'single':
             toLoad = folder / 'singleExp' / 'analysis.npy'
         else:
@@ -79,7 +79,15 @@ def getDictofInfos(df, categoryDict, queries, whichFit = 'double'):
             print("No contours found")
             continue
 
-        infoDict['labelStrings'].append(getLabelString(row, category=categoryDict))
+        category = categoryDict.copy()
+        if 'Year' in labelOptions:
+            category['Year'] = row['Year']
+        if 'Month' in labelOptions:
+            category['Month'] = row['Month']
+        if 'Day' in labelOptions:
+            category['Day'] = row['Day']
+
+        infoDict['labelStrings'].append(getLabelString(row, category))
         infoDict['gsds'].append(row['GSD'])
         for query in queries:
             infoDict[query].append(analysisDict[query])

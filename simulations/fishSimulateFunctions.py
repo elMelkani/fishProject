@@ -155,7 +155,7 @@ def getUpperBoundary(pos, Lx, margin = 7, alpha = 0.3):
     centroid = list(shapeCounterClockwise.centroid.coords[0])[1] # get y coordinate of centroid
     
     nicePoints = np.column_stack((shape_x[1:], shape_y[1:])) #the first and last point are the same so we eliminate the first
-    newPoints = numbaGetContour(nicePoints.astype(np.float32), Lx, cutoff = 2*centroid/3)
+    newPoints = numbaGetContour(nicePoints.astype(np.float32), Lx, cutoff = centroid/3)
     return newPoints, shapePercentage
 
 @njit

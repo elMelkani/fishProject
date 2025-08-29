@@ -16,6 +16,11 @@ def divideForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, w
         nperseg: The length of each segment. If this is also None, it will use nSegments = 4.
         overlapFraction: The fraction of overlap between segments (0 ≤ overlapFraction < 1).
         window: The window function to apply to each segment ('hann' or None for no window). Use hann to correct for edge effects.
+
+    The essential theory is:
+        (nSegments - 1) * step + nperseg = n
+        step = (1 - overlapFraction) * nperseg
+    such that given any one of nperseg or nSegments, gives the other as well as step
     """
     n = len(x)
     if nSegments is None and nperseg is None:
@@ -34,7 +39,9 @@ def divideForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, w
             nperseg -= (total_covered - n)
             step = int(np.floor(nperseg * (1 - overlapFraction)))
     elif nperseg is not None: # If nperseg is provided, calculate step based on overlapFraction
+        # if nperseg < n:
         step = int(np.floor(nperseg * (1 - overlapFraction)))
+            
 
     if window == 'hann':
         win = ssig.windows.hann(nperseg)
@@ -57,24 +64,30 @@ def getSegmentsForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0
     """
     step, nperseg, win = divideForWelch(x, nSegments, nperseg, overlapFraction, window)
 
+    print(step, nperseg, len(x))
+
     segments = []
     i = 0
-    while True:
+    continueLooping = True
+    while continueLooping:
         start = i * step
-        if start >= len(x):
-            break
+        # if start + nperseg > len(x): # even when the total length is not covered perfectly, this computed value should only be less than the length of x 
+        #     break
         seg = x[start:start + nperseg]
         if len(seg) < nperseg:
             if nSegments is not None:
                 # Shouldn't happen if everything is aligned
-                print(f"Warning: Segment {i} is shorter than nperseg. Length: {len(seg)}")
+                print(f"Warning: Segment {i} is shorter than nperseg = {nperseg}. Length: {len(seg)}")
             if len(seg) == 0:
-                print("Segment of zero length. Skipping.")
+                # print("Segment of zero length. Skipping.")
                 break
             seg = np.pad(seg, (0, nperseg - len(seg)))
+            continueLooping = False
         seg = seg.flatten() * win.flatten()
         segments.append(seg)
         i += 1
+    if len(segments) == 0:
+        raise ValueError("No segments could be made.")
     return segments
 
 ### Time correlation functions:
@@ -136,6 +149,8 @@ def dispersionWelchSegments(segments, samplingRate = 1, normalizeBy = None):
         P_std  : standard deviation of spectral density across segments
     """
     outputs = []
+    if segments is None or len(segments) == 0:
+        raise ValueError("No segments provided for dispersion calculation.")
     for seg in segments:
         fftSeg = sfft.fft(seg)
         power = np.abs(fftSeg)**2
@@ -190,7 +205,7 @@ def normalizedDispersionWelch_core(x, samplingRate = 1, nSegments = 8, nperseg =
     P_std = np.std(outputs.real, axis=0)
     P_std_shifted = sfft.fftshift(P_std)
 
-    f_shifted = sfft.fftshift(sfft.fftfreq(nperseg, d=1/samplingRate))
+    f_shifted = sfft.fftshift(sfft.fftfreq(len(P_avg), d=1/samplingRate))
     return P_avg_shifted_normalized, P_std_shifted, f_shifted
 
 def normalizedDispersionWelch(x, samplingRate = 1, nSegments = 8, nperseg = None, overlapFraction = 0.5, window='hann', normalizeBy = None):

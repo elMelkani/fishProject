@@ -13,9 +13,12 @@ from fishTools.correlation import combineData, dispersionCalculation
 from fishTools.fitting import fitPowerLaw, processParameters, getFittingFunction
 from fishTools.plotting import addManyPlots, plotAutocorrelations, plotDispersionSlice, getParameterNames
 
-newF = 'may14'
-seeds = range(12)
-runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
+####CHANGE THESE:
+runType = 'savesRect' # Options: 'saves' and 'savesRect'
+newF = 'July30Rect'
+seeds = range(9)
+
+runFolder = os.path.join(REPO_PATH, f"simulations/{runType}/{newF}/")
 fileNamePrefix = ""
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 df = pd.read_csv(f'{runFolder}analysesManual.csv', sep=',')
@@ -26,7 +29,7 @@ if mode == 'doubleExp':
     fitModeMin, fitModeMax = 10, 100
     fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 elif mode == 'normalizedDoubleExp':
-    whichZero = 6
+    whichZero = 5
     fitModeMin, fitModeMax = 10, 100
     fitPowers = [None]*6 # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 elif mode == 'singleExp':
@@ -40,7 +43,7 @@ elif mode == 'normalizedSingleExp':
 
 boolPower = False
 boolFit = True
-# finalPlots = False
+plotDispersionFit = False
 plotSomeCorrelations = False
 plotSomeDispersions = False
 
@@ -177,35 +180,36 @@ if plotSomeDispersions:
     fig.savefig(f"{path}someDispersions.png", dpi = 600)
     plt.close()
 
-parameterNames = [r'$\omega_0$', r'm', r'$\gamma$']
-eqn = r"$\sim 1/(|\omega - \omega_0|^{{m}} + \gamma^{{m}})$"
-fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize=(18, 6))
-fig.suptitle(f"Fit parameters for dispersion {eqn}{shapeObject.characteristicString}")
-shapeObject.plotMeanSpeed(axes.flat[0], qArray)
-for i in range(3):
-    ax = axes.flat[i]
+if plotDispersionFit:
+    parameterNames = [r'$\omega_0$', r'm', r'$\gamma$']
+    eqn = r"$\sim 1/(|\omega - \omega_0|^{{m}} + \gamma^{{m}})$"
+    fig, axes = plt.subplots(1, 3, constrained_layout=True, figsize=(18, 6))
+    fig.suptitle(f"Fit parameters for dispersion {eqn}{shapeObject.characteristicString}")
+    shapeObject.plotMeanSpeed(axes.flat[0], qArray)
+    for i in range(3):
+        ax = axes.flat[i]
 
-    x_list = []
-    y_list = []
-    for seed, dict in enumerate(dictsAnalysis):
-        temp = dict['dispersionFitParams']
-        if seed == 0 and i ==0:
-            # print(temp.keys())
-            pass
-        # if seed == 9:
-        #     continue
-        paramsTot = np.array(temp['naive'])
-        if i == 0:
-            paramsTot[:,i] = paramsTot[:,i]*2*np.pi # manually fixing factor of 2*pi when converting frequency to angular frequency.
-        y_list.append(paramsTot[:,i])
-    addManyPlots(ax, labels, qArrayList, y_list, plotKind = 'scatter', linestyle ="-", alpha = 0.25)
-    # coef, power = fitPowerLaw(qArray, paramsTot[:,i])
-    # ax.plot(qArray, coef * qArray**power, linestyle='--', label= rf"{coef:.1e}$n^{{{power:.1f}}}$")
-    ax.legend()
-    ax.set_xlabel("Mode number $n$")
-    ax.set_ylabel(parameterNames[i])
-fig.savefig(f"{path}dispersion_fits.png", dpi = 600)
-plt.close()
+        x_list = []
+        y_list = []
+        for seed, dict in enumerate(dictsAnalysis):
+            temp = dict['dispersionFitParams']
+            if seed == 0 and i ==0:
+                # print(temp.keys())
+                pass
+            # if seed == 9:
+            #     continue
+            paramsTot = np.array(temp['naive'])
+            if i == 0:
+                paramsTot[:,i] = paramsTot[:,i]*2*np.pi # manually fixing factor of 2*pi when converting frequency to angular frequency.
+            y_list.append(paramsTot[:,i])
+        addManyPlots(ax, labels, qArrayList, y_list, plotKind = 'scatter', linestyle ="-", alpha = 0.25)
+        # coef, power = fitPowerLaw(qArray, paramsTot[:,i])
+        # ax.plot(qArray, coef * qArray**power, linestyle='--', label= rf"{coef:.1e}$n^{{{power:.1f}}}$")
+        ax.legend()
+        ax.set_xlabel("Mode number $n$")
+        ax.set_ylabel(parameterNames[i])
+    fig.savefig(f"{path}dispersion_fits.png", dpi = 600)
+    plt.close()
 
 if boolFit:
     parameterNames, _ = getParameterNames(mode)

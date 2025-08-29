@@ -50,7 +50,7 @@ else:
     nProcesses = min(numRealizations, 25)
 
 packing = 0.8
-N, iterations = 12000, 30000 #use N 4500
+N, iterations = 20000, 20000 #use N 4500
 Lx = 120*2
 Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
@@ -73,7 +73,7 @@ params = {
     "seed": 21
 }
 
-newF = 'July30Rect'
+newF = 'Aug27Rect'
 folder = os.path.join(REPO_PATH, f"simulations/savesRect/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

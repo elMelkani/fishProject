@@ -5,38 +5,19 @@
 *checkpoint.ipynb
 *.mp4
 *.toml
+*.log
+*.out
+*.aux
+*.bbl
+*.db_latexmk
 
 # folders:
 logs/*
 sde/BVP/*
 sde/saves/*
 sde/annulus/logs/*
-sde/annulus/saves/*
+sde/annulus/savesAll/*
 sde/annulus/*.png
-sde/annulus/savesTwo/*
-sde/annulus/savesTwoFull/*
-sde/annulus/savesNoK/*
-sde/annulus/savesTwoFullTau/*
-sde/annulus/savesTwoFullTau2/*
-sde/annulus/test/*
-sde/annulus/test2/*
-sde/annulus/test3/*
-sde/annulus/test4/*
-sde/annulus/test5/*
-sde/annulus/test50/*
-sde/annulus/test51/*
-sde/annulus/test52/*
-sde/annulus/test53/*
-sde/annulus/test54/*
-sde/annulus/test55/*
-sde/annulus/test56/*
-sde/annulus/try/*
-sde/annulus/try2/*
-sde/annulus/try3/*
-sde/annulus/tryLike/*
-sde/annulus/tryLike2/*
-sde/annulus/tryNew/*
-sde/annulus/tryNew2/*
 
 simulations/saves/*
 simulations/savesRect/*
