@@ -39,15 +39,14 @@ def build_cell_list(positions, Lx, Ly, cellSize):
             cell_counts[i, j] += 1
     return cell_list, cell_counts, n_cells_x, n_cells_y
 
-def findNeighbours(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryDynamics = False):
-    return _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryDynamics)
+def findNeighbours(positions, orients, Lx, Ly, rr, ro, ra, alpha, guidePortion = None):
+    return _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, guidePortion)
 
 @njit
-def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryDynamics):
+def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, guidePortion):
     N = positions.shape[0]
     cellSize = ra
     cell_list, cell_counts, n_cells_x, n_cells_y = build_cell_list(positions, Lx, Ly, cellSize)
-    thresh = 2*ra
 
     # neighbours = List()
     # pointers = List()
@@ -68,14 +67,12 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, boundaryD
                 repulsedFlag = False
                 gotSomething = False
                 
-                if boundaryDynamics: # if interacting with x axis
-                    dvec = np.array([0, -pos[1]], dtype=np.float32) # points towards the projection on x axis
-                    # dist2 = dvec[0]**2 + dvec[1]**2
-                    yDis = pos[1]
+                if guidePortion is not None: # if we have a region where we are guiding the fish
+                    yDis = pos[1] # distance from bottom
                     if yDis < 2*rr:
                         rep = rep + 1*np.array([1, 1], dtype=np.float32) #repel towards a 45 degree ray
                         repulsedFlag = True
-                    elif yDis < thresh:
+                    elif yDis < guidePortion:
                         ori = ori + 20*np.array([1, 0], dtype=np.float32) # + np.array([0, -yDis/thresh], dtype=np.float32) #
                         gotSomething = True
 

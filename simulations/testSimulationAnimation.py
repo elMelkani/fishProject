@@ -15,12 +15,16 @@ import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
+import sys
+sys.path.append('/Volumes/Home Bartololab3/fishProject')
+
 from simulationRectilinearClass import fishSimulationRect
 from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
 
 plt.ioff() #turn off interactive mode
-
+np.random.seed(123)
 cmap=sns.color_palette("icefire", as_cmap=True)
+
 def circular_colormap(value):
     # Normalize the value to the range [0, 1] with periodicity
     normalized_value = (value + 2 * np.pi) % (2 * np.pi) / (2 * np.pi)
@@ -36,19 +40,9 @@ def randomPositions():
     iPos[:,1] += posRads*np.sin(posAngs)
     return iPos
 
-np.random.seed(123)
-
+N, iterations = 4000, 20000 #use N 4500
+Lx = 80*2
 packing = 0.8
-
-# N, iterations = 2000, 20000 #use N 4500
-# Lx = 50*2
-# Ly = 8*N*packing/Lx
-
-# some good params: packing = 0.8, N = 2000, Lx = 35*2, Ly = 8*N*packing/Lx, ro = 9, ra = 9.7, sigma = 0.1, alpha = np.pi*270/180, omega = np.pi*20/180
-# also works for N = 5000, Lx = 100*2
-
-N, iterations = 8000, 20000 #use N 4500
-Lx = 160*2
 Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
 
@@ -67,6 +61,7 @@ params = {
     "iterations": iterations,
     "alphaParameter": 0.75,
     "boundaryDynamics": boundaryDynamics,
+    "guidePortionFromLast": 9.7, #guide fish if they are less than this value above the most bottom fish
     "seed": 21
 }
 fishObject = 'quiver'
@@ -78,12 +73,11 @@ orient = np.zeros(N).astype(np.float32)
 fig, ax= plt.subplots(layout="constrained", figsize = (7, 7*Ly/Lx))
 ax.set_xlim([0, Lx])
 ax.set_ylim([0, Ly])
-if boundaryDynamics:
-    ax.axhline(y = 2*params['ra'], color='k', linestyle='--')
 plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
 plt.gca().set_aspect('equal')
 
-
+if boundaryDynamics:
+    boundaryLine = ax.axhline(y = 2*params['ra'], color='k', linestyle='--') #FIXME
 if fishObject == "quiver":
     qv = ax.quiver(pos[:,0], pos[:,1], np.cos(orient[:]), np.sin(orient[:]), normalizeAngle(orient[:]), clim=[-np.pi, np.pi], cmap=sns.color_palette("icefire", as_cmap=True))
 elif fishObject == "rings":
@@ -120,7 +114,7 @@ def animate(i):
     animationTuple = ()
 
     try:
-        pos, orient, shape = next(gen)
+        pos, orient, shape, guideValue = next(gen)
     except StopIteration as e: #The generator is exhausted
         successBool = e.value  # Capture the returned value
 
@@ -141,11 +135,11 @@ def animate(i):
     animationTuple += tuple(circOri + circAtt + circRep)
 
     if params['boundaryDynamics']:
-        # contourPoints, shapePercentage = getUpperBoundary(pos, Lx)
-        # plotShape.set_data(contourPoints[:,0], contourPoints[:,1])
-        # plotShape.set_data(shape[:,0], shape[:,1])
-        # animationTuple += (plotShape,)
-        pass
+        boundaryLine.set_ydata([guideValue, guideValue])
+        animationTuple += (boundaryLine,)
+
+    plotShape.set_data(shape[:,0], shape[:,1])
+    animationTuple = animationTuple + (plotShape,)
 
     # pol = polarizationOrderParameter(pos, orient)
     meanPol = np.mean(np.exp(1j*orient))

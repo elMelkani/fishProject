@@ -169,7 +169,7 @@ def plotAutocorrelation(ax, tSequence, correlation, fittedTime = None, fitter = 
     return ax
 
 #TODO: in the future provide only dt and not tSequence since correlations may be of different lengths.
-def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitters = None, plotUntils = None, pointsToPlot = None, deviations = None, dt = None, **kwargs):
+def plotAutocorrelations(axes, dt, correlations, fittedTimes = None, fitters = None, plotUntils = None, pointsToPlot = None, deviations = None, **kwargs):
     """
     Plots many autocorrelation(t) arrays along with possible fits
 
@@ -190,13 +190,11 @@ def plotAutocorrelations(axes, tSequence, correlations, fittedTimes = None, fitt
             end = plotUntils[i]
         if deviations is not None: #add deviations to the dict to be passed
             k2["deviations"] = deviations[i][:end]
-        if tSequence is None and dt is not None:
-            tS = np.linspace(0, correlations[i].shape[0]*dt, correlations[i].shape[0], endpoint = False) #array of time points will have same size as iterations
-        else:
-            tS = tSequence
+        tS = np.linspace(0, correlations[i].shape[0]*dt, correlations[i].shape[0], endpoint = False) #array of time points will have same size as iterations
         if fittedTimes is None or fitters is None:
             ax = plotAutocorrelation(ax, tS[:end], correlations[i][:end], pointsToPlot, **k2)
         else:
+            print(tS.shape, tS[:end].shape, correlations[i].shape, correlations[i][:end].shape, fittedTimes[i], fitters[i].shape, fitters[i][:end].shape)
             ax = plotAutocorrelation(ax, tS[:end], correlations[i][:end], fittedTimes[i], fitters[i][:end], pointsToPlot, **k2)
 
     return axes

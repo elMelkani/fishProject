@@ -19,7 +19,7 @@ https://en.wikipedia.org/wiki/Alpha_shape
 
 class fishSimulationRect:
     def __init__(self, params, iPos = None, iOrient = None):
-
+        self.params = params
         self.N = params["N"]
         self.Lx = params["Lx"]
         self.Ly = params["Ly"]
@@ -53,22 +53,17 @@ class fishSimulationRect:
             self.orient = iOrient
 
     def prepareParamsDict(self):
-        params = {
-            "rr": self.rr,
-            "ro": self.ro,
-            "ra": self.ra,
-            "dt": self.dt,
-            "v0": self.v0,
-            "sigma": self.sigma,
-            "alpha": self.alpha,
-            "omega": self.omega,
-            "L": self.L,
-            "N": self.N,
-            "iterations": self.iterations,
-            "alphaParameter": self.alphaParameter
-        }
-        return params
+        return self.params
     
+    def getGuidePortion(self):
+        if not self.boundaryDynamics:
+            return None
+        if "guidePortionFromBottom" in self.params: # guide the fish if they are less than a fixed value above the bottom
+            return self.params["guidePortionFromBottom"]
+        if "guidePortionFromLast" in self.params: # guide the fish if they are less than a fixed value above the most bottom fish
+            bottomYValue = min(self.pos[:,1])
+            return bottomYValue + self.params["guidePortionFromLast"]
+
     def turner(self, angs):
         dt = self.dt
         big = angs > +self.omega*dt #turning faster than allowed
@@ -88,7 +83,9 @@ class fishSimulationRect:
             pos = self.pos
             orient = self.orient
 
-            _, _, newAngles = findNeighbours(pos, orient, self.Lx, self.Ly, rr = self.rr, ro = self.ro, ra = self.ra, alpha = self.alpha, boundaryDynamics = self.boundaryDynamics)
+            guidePortion = self.getGuidePortion()
+
+            _, _, newAngles = findNeighbours(pos, orient, self.Lx, self.Ly, rr = self.rr, ro = self.ro, ra = self.ra, alpha = self.alpha, guidePortion = guidePortion)
             angleDisp = newAngles - orient + np.random.vonmises(0, 1/(self.sigma**2), size = self.N)
             orient += self.turner(normalizeAngle(angleDisp)) #take max turning speed into consideration
             cos, sin= np.cos(orient), np.sin(orient)
@@ -110,7 +107,7 @@ class fishSimulationRect:
             self.orient = orient
 
             if self.boundaryDynamics:
-                contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7, alpha = self.alphaParameter)
+                contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = guidePortion, alpha = self.alphaParameter)
                 if not checkUpperBoundary(contourPoints, self.Lx): # if boundary detection failed
                     print(f's{self.seed} iter{i}: upper boundary failed to be detected, trying alpha 0.1')
                     contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7, alpha = 0.1)
@@ -126,7 +123,7 @@ class fishSimulationRect:
 
             # yCenters[i] = np.mean(pos[:, 1])  # Store the mean y-coordinate of the fish
 
-            yield (pos, orient, contourPoints)
+            yield (pos, orient, contourPoints, guidePortion)
             # yield (pos, orient, [])
         #When the generating loop is exhausted, we send health details of simulation
         return (success, i + 1, polXs, polYs, shapePercentages) 

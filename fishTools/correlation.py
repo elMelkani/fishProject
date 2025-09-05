@@ -64,8 +64,6 @@ def getSegmentsForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0
     """
     step, nperseg, win = divideForWelch(x, nSegments, nperseg, overlapFraction, window)
 
-    print(step, nperseg, len(x))
-
     segments = []
     i = 0
     continueLooping = True

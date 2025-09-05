@@ -29,6 +29,7 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     sigma = float(params['sigma'])
     omega = float(params['omega'])
     alpha = float(params['alpha'])
+    boundaryDynamicsBool = bool(params.get("boundaryDynamics", False))
 
     #SET UP FIGURE
     if Ly > Lx:
@@ -40,8 +41,8 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     ax.set_ylim([0, Ly])
     ax.set_title(f"N={N}, $v_0=${v0:.2f}, $\\Delta r_o=${ro - rr:.1f}, $\\Delta r_a=${ra - ro:.2f}, $\\sigma=${sigma:.2f}, $\\omega=${omega*180/np.pi:.1f}, $\\alpha=${alpha*180/np.pi:.1f}")
     plt.tick_params(left = False, right = False , labelleft = False , labelbottom = False, bottom = False)
-    if bool(params.get("boundaryDynamics", False)):
-        ax.axhline(y = 2*ra, color='k', linestyle='--')
+    if boundaryDynamicsBool:
+        boundaryLine = ax.axhline(y = 2*ra, color='k', linestyle='--')
     
     # SET UP OBJECTS TO ANIMATE
     time_text = ax.text(0.02, 0.95, '', transform = ax.transAxes)
@@ -108,6 +109,11 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
                 circOri[j].center = pos[j,0], pos[j,1]
                 circAtt[j].center = pos[j,0], pos[j,1]
             animationTuple += tuple(circOri + circAtt)
+        
+        if boundaryDynamicsBool:
+            guideValue = guideValues[startIter + i]
+            boundaryLine.set_ydata([guideValue, guideValue])
+            animationTuple += (boundaryLine,)
 
         return animationTuple
 
@@ -130,7 +136,8 @@ params = loadDictFromCSV(f"{folder}/params.csv")
 
 for seed in seeds:
     path = f"{folder}run{seed}/{fileName}"
-    poss, orients, shapes = readSimulationPickle(f"{path}{seed}.pkl", endIter)
+    # poss, orients, shapes = readSimulationPickle(f"{path}{seed}.pkl", endIter)
+    poss, orients, shapes, guideValues = readSimulationPickle(f"{path}{seed}.pkl", endIter)
     print("Done reading file")
     poss = np.array(poss)
     orients = np.array(orients)

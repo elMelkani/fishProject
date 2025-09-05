@@ -42,24 +42,50 @@ def loadDictFromCSV(filePath:str) -> dict:
         values = next(reader)  # Read the second row as values
         return dict(zip(keys, values))
 
+# def readSimulationPickle(filePath:str, endIter = np.inf) -> tuple:
+#     poss= []
+#     orients = []
+#     shapes = []
+#     counter = 0
+#     with open(filePath, "rb") as f:
+#         try:
+#             while True:
+#                 position, orient, shape = pickle.load(f)
+#                 poss.append(position)
+#                 orients.append(orient)
+#                 shapes.append(shape)
+#                 counter += 1
+#                 if counter > endIter:
+#                     break
+#         except EOFError:
+#             pass
+#     return poss, orients, shapes
+
 def readSimulationPickle(filePath:str, endIter = np.inf) -> tuple:
-    poss= []
-    orients = []
-    shapes = []
+    data = []
     counter = 0
     with open(filePath, "rb") as f:
         try:
             while True:
-                position, orient, shape = pickle.load(f)
-                poss.append(position)
-                orients.append(orient)
-                shapes.append(shape)
+                data.append(pickle.load(f))
                 counter += 1
                 if counter > endIter:
                     break
         except EOFError:
             pass
-    return poss, orients, shapes
+
+    n = len(data[0])  # each row has n number of objects in tuple
+    r = len(data) # number of rows
+
+    lists = [[None] * r for _ in range(n)]
+    for j, row in enumerate(data):
+        for i, val in enumerate(row):
+            lists[i][j] = val
+    
+    if n == 3:
+        return (lists[0], lists[1], lists[2],)
+    elif n == 4:
+        return (lists[0], lists[1], lists[2], lists[3],)
 
 def figureSaver(fig, axes, name):
     fig.savefig(name)

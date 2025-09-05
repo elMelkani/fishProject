@@ -60,7 +60,7 @@ def fitZeroesFast(x, y, params0, whichZero:int, pointsToKeep=1000, mode='doubleE
         result from least_squares as well as the index i at which the whichZero'th zero occurs
     """
     if whichZero == 0: # if zero is provided it means take the full signal.
-        i = len(x)-1
+        i = len(x)
         pointsToSkip = 1
     else:
         i = findNthZero(x, y, whichZero) #finds index of the x and y arrays where y has its Nth zero with N = whichZero
@@ -145,7 +145,7 @@ def findNthZero(x, y, whichZero:int):
     totalTime = x.shape[0]
     y = y.real
     for i in range(totalTime):
-        if count == whichZero or i==totalTime - 1:
+        if count == whichZero or i == totalTime - 1:
             return i
         if y[i]*y[i+1]<0: #change in sign
             count+=1
