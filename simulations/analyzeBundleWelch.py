@@ -1,4 +1,3 @@
-from calendar import c
 import os
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,22 +13,22 @@ from fishTools.correlation import normalizedDispersionWelch, dispersionWelchSegm
 from fishTools.fitting import fitPowerLaw, processParameters, getFittingFunction, getFit, fitDispersion, normalizedLorentzianGeneral, eqnNormalizedLorentzianGeneral
 from fishTools.plotting import addManyPlots, plotAutocorrelations, plotDispersionSlice, getParameterNames
 
-runType = 'savesRect' # Options: 'saves' and 'savesRect'
-newF = 'July30Rect'
-seeds = range(9) #12 for saves
+runType = 'saves' # Options: 'saves' and 'savesRect'
+newF = 'may14'
+seeds = range(12) # 12 for saves and 9 for savesRect
 
 runFolder = os.path.join(REPO_PATH, f"simulations/{runType}/{newF}/")
 fileNamePrefix = ""
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 df = pd.read_csv(f'{runFolder}analysesManual.csv', sep=',')
 
-mode = 'normalizedSingleExp'
+mode = 'normalizedDoubleExp'
 if mode == 'doubleExp':
     whichZero = 6
     fitModeMin, fitModeMax = 10, 100
     fitPowers = [-4, -4, -4, 1, 2, 1, 2] # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 elif mode == 'normalizedDoubleExp':
-    whichZero = 5
+    whichZero = 6
     fitModeMin, fitModeMax = 10, 100
     fitPowers = [None]*6 # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
 elif mode == 'singleExp':
@@ -46,7 +45,7 @@ boolFit = True
 # finalPlots = False
 plotSomeCorrelations = True
 plotSomeDispersions = True
-boolDispersionFits = False
+boolDispersionFits = True
 
 seeds = []
 # badSeeds = [2,3,4,5,6,7,8,9,10,11]
@@ -85,7 +84,9 @@ for ind, row in df.iterrows():
         dict = np.load(f'{path}{mode}/zero{whichZero}_analysis.npy', allow_pickle=True).item()
         dictsFit.append(dict)
 
-path = f"{runFolder}totalWelch/"
+periodMultiple = 8
+
+path = f"{runFolder}totalWelch_{periodMultiple}/"
 createFolder(path) #makes folder only if it does not already exist
 
 speed = float(params['v0'])
@@ -96,8 +97,10 @@ qArray = np.arange(2, modeMax, dtype=float)
 characteristicString = f" for run {newF}"
 
 if boolGetCorrelations:
+
     meanCorrelationPerQ = []
     deviationPerQ = []
+
     for q in range(modeMax):
         if q == 0:
             periodEstimate = 1000 # arbitrary
@@ -106,7 +109,7 @@ if boolGetCorrelations:
         allSegs = []
         for dict in dictsAnalysis:
             signal = dict['hQs'].T[q]
-            segments = getSegmentsForWelch(signal, nSegments = None, nperseg = int(5*periodEstimate), overlapFraction = 0.5, window='hann')
+            segments = getSegmentsForWelch(signal, nSegments = None, nperseg = int(periodMultiple*periodEstimate), overlapFraction = 0.5, window='hann')
             allSegs.extend(segments)
 
         corr, dev = timeCorrelationWelchSegments(allSegs)
@@ -135,7 +138,7 @@ if boolGetCorrelations:
             y_list = []
             for dict in dictsAnalysis:
                 signal = dict['hQs'].T[q]
-                corr = timeCorrelationWelch(signal, nSegments = None, nperseg = int(5*periodEstimate), overlapFraction = 0.5, window='hann')
+                corr = timeCorrelationWelch(signal, nSegments = None, nperseg = int(periodMultiple*periodEstimate), overlapFraction = 0.5, window='hann')
                 corr = corr/corr[0].real  # Normalize the correlation
                 length = min(len(dict['tSequence']), 3*periodEstimate, corr.shape[0]) # shape of corr is reduced due to welsh
                 temp = corr[:length]
@@ -212,11 +215,11 @@ if plotSomeDispersions:
         allSegs = []
         for dict in dictsAnalysis:
             signal = dict['hQs'].T[q]
-            disp, fShifted = normalizedDispersionWelch(signal, samplingRate = 1, nSegments = None, nperseg = int(10*periodEstimate), overlapFraction = 0.5, window='hann', normalizeBy = 'max')
+            disp, fShifted = normalizedDispersionWelch(signal, samplingRate = 1, nSegments = None, nperseg = int(periodMultiple*periodEstimate), overlapFraction = 0.5, window='hann', normalizeBy = 'max')
             y_list.append(disp)
             x_list.append(fShifted)
 
-            segments = getSegmentsForWelch(signal, nperseg=int(15*periodEstimate))
+            segments = getSegmentsForWelch(signal, nperseg=int(periodMultiple*periodEstimate))
             allSegs.extend(segments)
 
         addManyPlots(ax, labels, x_list, y_list, plotKind = 'plot', linestyle ="-", alpha = 0.5)
@@ -259,7 +262,6 @@ if boolDispersionFits:
                     signal = dict['hQs'].T[q]
                     segments = getSegmentsForWelch(signal, nperseg=int(segLengthMultiple*periodEstimate))
                     allSegs.extend(segments)
-                print(q)
                 disp, std, fShifted = dispersionWelchSegments(allSegs, samplingRate = 1, normalizeBy = 'max')
                 disps.append(disp)
                 ffs.append(fShifted)
@@ -275,10 +277,8 @@ if boolDispersionFits:
                 yyy = np.asarray(disp[start:end], dtype=np.float64).flatten()
                 ax.set_yscale('log')
 
-                if counter == 0:
-                    guess = [0, 1, 1e-02]
-                else:
-                    guess = fitParams[-1]
+                guess = [0, 1, 1e-02] if counter == 0 else fitParams[-1]
+
                 fittingParams, _ = fitDispersion(xxx, yyy, guess, func = 'normalizedLorentzianGeneral', diffBy = 'log')
                 fitParams.append(fittingParams)
                 ax.plot(xxx, normalizedLorentzianGeneral(xxx, *fittingParams), linestyle = ':', label=eqnNormalizedLorentzianGeneral(*fittingParams))

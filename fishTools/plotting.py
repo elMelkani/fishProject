@@ -194,7 +194,6 @@ def plotAutocorrelations(axes, dt, correlations, fittedTimes = None, fitters = N
         if fittedTimes is None or fitters is None:
             ax = plotAutocorrelation(ax, tS[:end], correlations[i][:end], pointsToPlot, **k2)
         else:
-            print(tS.shape, tS[:end].shape, correlations[i].shape, correlations[i][:end].shape, fittedTimes[i], fitters[i].shape, fitters[i][:end].shape)
             ax = plotAutocorrelation(ax, tS[:end], correlations[i][:end], fittedTimes[i], fitters[i][:end], pointsToPlot, **k2)
 
     return axes

@@ -205,8 +205,8 @@ class shapeAnalysis:
         fitters = []
         for i in range(self.modeMax):
             if i==0 or i==1: #we will not fit for these.
-                iters = len(self.correlations[i])- 1
-                complexExpFit[i], errorsFit[i], fittedTimes[i] = np.zeros(nParams), 0, iters
+                iters = len(self.correlations[i]) 
+                complexExpFit[i], errorsFit[i], fittedTimes[i] = np.zeros(nParams), 0, iters - 1
                 fitters.append(np.zeros(iters))
                 continue
             if mode == 'doubleExp' or mode == 'singleExp':
@@ -341,134 +341,6 @@ class shapeAnalysis:
         )
         fig.write_html(rf'{path}allRs.html')
 
-    def figMeanShape(self, path):
-        meanShapeQs = fft.rfft(self.meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
-        interpolationPoints = self.meanShape.shape[0]
-        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing
-
-        coords = np.zeros((interpolationPoints, 2))
-        for i, angle in enumerate(angleArray):
-            xyz = self.meanShape[i]*np.array([np.cos(angle),np.sin(angle)])
-            coords[i] = xyz
-            if self.GSD is not None:
-                coords[i] *= self.GSD
-
-        x, y = coords[:, 0], coords[:, 1]
-        fig, axs = plt.subplots(1, 3, figsize=figSizeThreePanel, tight_layout=True)
-        axs[0].set_title('Mean shape')
-        axs[0].scatter(x, y, s=1)
-        axs[0].autoscale() #to accomodate all data points
-        axs[0].set_aspect('equal', adjustable='datalim')
-        axs[0].set_xlabel('Position (m.)')
-        axs[0].set_ylabel('Position (m.)')
-        qAbs = np.abs(meanShapeQs)
-        normalizer = np.sum(qAbs)
-        qAbs = qAbs/normalizer
-
-        for i in range(1, 3):
-            axs[i].set_title('Mean shape Fourier coefficients')
-            axs[i].set_xlabel(r'Mode number $n$')
-            axs[i].set_ylabel(r'Relative size of $|\langle r_n \rangle$|')
-            axs[i].plot(qAbs)
-            axs[i].set_yscale('log')
-            axs[i].grid(True)
-
-        axs[1].axhline(0.25/normalizer, color='k', linestyle='--') # the amplitude of a pure mode of amplitude equalling one pixel 
-        axs[1].axhline(0.25/(normalizer*interpolationPoints), color='k', linestyle='--') # the amplitude of a delta function of amplitude equalling one pixel
-        axs[1].set_xscale('log')
-        axs[2].set_xlim(0, 20) #zoom in on the first 20 modes
-
-        plt.savefig(rf'{path}shapes')
-        plt.close(fig)
-    
-    def figMorphology(self):
-        meanShapeQs = fft.rfft(self.meanShape, norm='forward') # deviations from the mean as a function of q now rather than theta
-        interpolationPoints = self.meanShape.shape[0]
-        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing
-
-        movingSum = 0
-        movingAverage = np.zeros((self.iterations, interpolationPoints//2 + 1), dtype=np.complex128)
-        movingSumAbs = 0
-        movingAverageAbs = np.zeros((self.iterations, interpolationPoints//2 + 1))
-        for i in range(self.iterations):
-            rQs = fft.rfft(self.rRaw[i], norm='forward')
-            movingSum += rQs
-            movingAverage[i] = movingSum / (i + 1)
-            movingSumAbs += np.abs(rQs)**2
-            movingAverageAbs[i] = movingSumAbs / (i + 1)
-
-        coords = np.zeros((interpolationPoints, 2))
-        for i, angle in enumerate(angleArray):
-            xyz = self.meanShape[i]*np.array([np.cos(angle),np.sin(angle)])
-            coords[i] = xyz
-            if self.GSD is not None:
-                coords[i] *= self.GSD
-
-        x, y = coords[:, 0], coords[:, 1]
-        fig, axs = plt.subplots(2, 3, figsize = (18,12), constrained_layout=True)
-        axs[0,0].set_title('Mean shape')
-        axs[0,0].scatter(x, y, s=1)
-        axs[0,0].autoscale() #to accomodate all data points
-        axs[0,0].set_aspect('equal', adjustable='datalim')
-        axs[0,0].set_xlabel('Position (m)')
-        axs[0,0].set_ylabel('Position (m)')
-
-        qAbs = np.abs(meanShapeQs)
-        normalizer = np.sum(qAbs)
-        qAbs = qAbs/normalizer
-        modesToShow = 20
-        axs[0,1].plot(qAbs**2)
-        axs[0,2].plot(qAbs[0:modesToShow]**2)
-        for i in range(1, 3):
-            axs[0, i].set_title(r'Mean shape: Relative size of $|\langle r_n \rangle|$')
-            axs[0, i].set_xlabel(r'Mode number $n$')
-            axs[0, i].set_ylabel(r'$\frac{{|\langle r_n \rangle|^2}}{{|\langle r_0 \rangle|^2}}$')  
-            axs[0, i].set_yscale('log')
-            axs[0, i].grid(True)
-        axs[0, 1].set_xscale('log')
-        axs[0, 1].axhline((0.25/normalizer)**2, color='k', linestyle='--') # the amplitude of a pure mode of amplitude equalling one pixel 
-        axs[0, 1].axhline((0.25/(normalizer*interpolationPoints))**2, color='k', linestyle='--') # the amplitude of a delta function of amplitude equalling one pixel
-
-        qs = [0, 1, 2, 3, 4, 10, 20, self.modeMax]
-        for q in qs:
-            if q == 1:
-                axs[1,0].plot(self.tSequence, np.abs(movingAverage[:, q])**2, label=f'q = {q}', linestyle=':')
-                axs[1,1].plot(self.tSequence, movingAverageAbs[:, q], label=f'q = {q}', linestyle=':')
-            else:
-                axs[1,0].plot(self.tSequence, np.abs(movingAverage[:, q])**2, label=f'q = {q}')
-                axs[1,1].plot(self.tSequence, movingAverageAbs[:, q], label=f'q = {q}')
-        for i in range(2):
-            axs[1,i].set_yscale('log')
-            axs[1,i].legend()
-            axs[1,i].grid(True)
-            axs[1,i].set_xlabel('Time T')
-
-        axs[1, 0].set_ylabel(r'$|\langle r_n \rangle_T|^2$')  
-        axs[1, 1].set_ylabel(r'$\langle |r_n|^2 \rangle_T$')  
-        axs[1, 0].set_title(r'Mean shape convergence')
-        axs[1, 1].set_title(r'Typical shape convergence')
-
-        toFit = (movingAverageAbs[-1, :]/movingAverageAbs[-1, 0])[2:]
-        qArray = np.arange(2, interpolationPoints//2 + 1)
-        cut = toFit.shape[0] // 2
-        coef2, power2 = fitPowerLaw(qArray[0:cut], toFit[0:cut])
-        axs[1,2].plot(qArray, coef2 * qArray**power2, label= rf"{coef2:.1e}$q^{{{power2:.1f}}}$", linestyle='--', color='r')
-        coef2, power2 = fitPowerLaw(qArray[cut:], toFit[cut:])
-        axs[1,2].plot(qArray, coef2 * qArray**power2, label= rf"{coef2:.1e}$q^{{{power2:.1f}}}$", linestyle='--', color='g')
-        axs[1,2].plot(movingAverageAbs[-1, :]/movingAverageAbs[-1, 0])
-
-        axs[1,2].legend()
-        axs[1,2].set_yscale('log')
-        axs[1,2].set_xscale('log')
-        axs[0, i].set_ylabel(r'$\frac{{\langle |r_n|^2 \rangle|}}{{\langle |r_0|^2 \rangle}}$')  
-        axs[1,2].grid(True)
-        axs[1,2].axhline((0.25/normalizer)**2, color='k', linestyle='--') # the amplitude of a pure mode of amplitude equalling one pixel 
-        axs[1,2].axhline((0.25/(normalizer*interpolationPoints))**2, color='k', linestyle='--') # the amplitude of a delta function of amplitude equalling one pixel
-        axs[1, 2].set_xlabel(r'Mode number $n$')
-        axs[1, 2].set_ylabel(r'$\frac{{\langle |r_n|^2 \rangle}}{{|\langle |r_0|^2 \rangle}}$') 
-        axs[1, 2].set_title(r'Typical shape - roughness exponent')
-        return fig, axs
-
     def figAutoCorrelations(self, path, particularQs = []): 
         counter, until = 0, 0 #tracking for loop
         r, c = 2, 3 #rows and columns
@@ -489,7 +361,8 @@ class shapeAnalysis:
 
             plotUntils = np.minimum(iters, 1.8*fittedTimes).astype(int) #minimum should not be larger than self.iterations
             plotOptions = {'deviations': self.correlationDeviations[counter:until]}
-            plotAutocorrelations(axs.flat, None, correlations, fittedTimes, fitters, plotUntils, 800, dt = self.dt, **plotOptions)
+
+            plotAutocorrelations(axs.flat, self.dt, correlations, fittedTimes, fitters, plotUntils, 800, **plotOptions)
             for i, ax in enumerate(axs.flat):
                 ax.set_xlabel(f"Mode {counter + i}")
 

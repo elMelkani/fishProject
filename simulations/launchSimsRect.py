@@ -50,7 +50,7 @@ else:
     nProcesses = min(numRealizations, 25)
 
 packing = 0.8
-N, iterations = 8000, 4000 #use N 4500
+N, iterations = 20000, 20000 #use N 4500
 Lx = 120*2
 Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
@@ -60,8 +60,8 @@ params = {
     "ro": 9.0, #radius of orientation zone
     "ra": 9.7, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.1, # 25 should always be smaller than rr/dt
-    "sigma": 0.05, #strength of noise
+    "v0": 0.05, # 25 should always be smaller than rr/dt
+    "sigma": 0.12, #strength of noise
     "alpha": np.pi*270/180, #field of perception
     "omega": np.pi*15/180, #max turning speed in radians per unit time
     "Lx": Lx, #
@@ -70,11 +70,11 @@ params = {
     "iterations": iterations,
     "alphaParameter": 0.3,
     "boundaryDynamics": boundaryDynamics,
-    "guidePortionFromLast": 1.5*9.7, #guide fish if they are less than this value above the most bottom fish
+    "guidePortionFromLast": 3*9.7, #guide fish if they are less than this value above the most bottom fish
     "seed": 21
 }
 
-newF = 'Sep5Rect'
+newF = 'Sep11Rect'
 folder = os.path.join(REPO_PATH, f"simulations/savesRect/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

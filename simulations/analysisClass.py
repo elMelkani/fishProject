@@ -609,7 +609,7 @@ class shapeAnalysis:
                     xxx = frequenciesSorted[start:end]
                     yyy = dispersion[start:end, q]
                     if counter == 0:
-                        guess = [0, 1, 1e-02]
+                        guess = [q*2*np.pi*self.flockSpeed/self.meanRadius, 1, 1e-02]
                     else:
                         guess = params['naive'][-1]
                     fittingParams, _ = fitDispersion(xxx, yyy, guess, func = 'normalizedLorentzianGeneral', diffBy = 'log')
@@ -632,7 +632,7 @@ class shapeAnalysis:
                             xxx = np.asarray(freqs[idx1:idx2], dtype=np.float64).flatten()
                             yyy = np.asarray(disp[idx1:idx2], dtype=np.float64).flatten()
                             if counter == 0:
-                                guess = [0, 1, 1e-02]
+                                guess = [q*2*np.pi*self.flockSpeed/self.meanRadius, 1, 1e-02]
                             else:
                                 guess = params['normalizedWelch'][-1]
                             fittingParams, _ = fitDispersion(xxx, yyy, guess, func = 'normalizedLorentzianGeneral', diffBy = 'log')
@@ -715,3 +715,39 @@ class shapeAnalysis:
             axes[i].legend()
             self.giveSecondAxisWrapper(axes[i])
         return fig, axes
+
+def zeroTest(self, mode = 'normalizedSingleExp'):
+
+    parameterNames, bag = getParameterNames(mode)
+    nParams = len(parameterNames)
+
+    qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
+    mid = self.modeMax//2
+    fitModeMin, fitModeMax = 5, mid
+    fitPowers = [None]*nParams # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+    
+    cm = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+    if nParams == 2: # mode is normalized single exp
+        fig, axs = plt.subplots(1,2, constrained_layout = True, figsize=(16, 10))
+    else: # mode is normalized double exp
+        fig, axs = plt.subplots(2,3, constrained_layout = True, figsize=(16, 10))
+
+    for j, whichZero in enumerate([3,4,5,6,7]):
+        self.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode)
+        powerLawFits = [coef*(np.arange(2, self.modeMax, dtype=float)**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
+        newInits = np.array(powerLawFits).transpose()
+        self.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode)
+
+        fitParams = processParameters(self.complexExpFitParams, "byOmega", mode).copy()
+        for i, ax in enumerate(axs.flat):
+            ax.plot(qArray, fitParams[2:,i], 'o', color = cm[j], alpha = 0.3)
+            coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[2:,i][5:mid])
+            ax.plot(qArray, coef1 * qArray**(power1), label = rf"zero: {whichZero}, fit: {coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color = cm[j])
+    for i, ax in enumerate(axs.flat):
+        ax.set_ylabel(parameterNames[i])
+        ax.set_xlabel("Mode number $n$")
+        self.giveSecondAxisWrapper(ax)
+        ax.legend()
+
+    return fig, axs
