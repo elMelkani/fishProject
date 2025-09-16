@@ -5,12 +5,15 @@ import numpy as np
 from scipy.interpolate import interp1d
 from scipy import fft
 
+import sys
+sys.path.append('/Volumes/Home Bartololab3/fishProject')
+
 from fishTools.fileManagement import SHARED_PATH
 from fishTools.handler import VideoHandler
 from fishTools.fitting import fitPowerLaw
 from fishTools.correlation import getCommonInterpolation
 from fishTools.plotting import addManyPlots
-from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, combinations
+from dataAnalysis.experimentsTools import getCategoryString, getDictofInfos, combinations, getLabelStrings
 
 categoryDict = {
     'Year': 2022,
@@ -18,18 +21,22 @@ categoryDict = {
     'Day': 1  # None means all days
 }
 
-boolPower = False
-boolShapes = True
+whichContour = 'raw_contours' # Options: 'raw', 'backgrounded'
+
+boolPower = True
+boolShapes = False
 
 categories = [categoryDict]
-for categoryDict in categories:
+for categoryDict in combinations: # use combinations or categories
     print(f"At category {getCategoryString(categoryDict)}")
     df = pd.read_csv(os.path.join(SHARED_PATH, "Maxime/csv_files/vortices.csv"), sep=';')
-    infoDict = getDictofInfos(df, categoryDict, ['correlations', 'meanRadius', 'meanShape'])
-    strings = np.array(infoDict['labelStrings'])
-    if len(strings) == 0:
+    dictPath = f"anal_{whichContour}/analysis.npy"
+    infoDict = getDictofInfos(df, categoryDict, ['correlations', 'meanRadius', 'meanShape'], dictPath)
+    if len(infoDict['rowIndices']) == 0:
         print(f"No data found for category {getCategoryString(categoryDict)}")
         continue
+
+    strings = np.array(getLabelStrings(df, infoDict['rowIndices'], categoryDict))
     gsds = np.array(infoDict['gsds'])
     radiiInMeters = gsds * np.array(infoDict['meanRadius'])
     totalAmps = [corrs[2:,0].real for corrs in infoDict['correlations']]
@@ -50,7 +57,7 @@ for categoryDict in categories:
         fig, axs = plt.subplots(1, 3, constrained_layout=True, figsize = (18, 6))
         fig.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau$ for {getCategoryString(categoryDict)}")
 
-        addManyPlots(axs[0], labelsForPanelOne, totalQArrays, totalAmps)
+        addManyPlots(axs[0], labelsForPanelOne, totalQArrays, totalAmps, alpha = 0.7)
         # now make new data arrays which are scaled properly
         x_list = []
         y_list = []
@@ -62,7 +69,7 @@ for categoryDict in categories:
             x_list.append(xs)
             y_list.append(ys)
 
-        addManyPlots(axs[1], strings, x_list, y_list)
+        addManyPlots(axs[1], strings, x_list, y_list, alpha = 0.7)
 
         numPoints = 500
         xCommon, Y = getCommonInterpolation(x_list, y_list, numPoints = numPoints)
@@ -98,7 +105,7 @@ for categoryDict in categories:
         axs[2].set_ylabel(r"$\langle C_q(0)/C_{1}(0) \rangle$")
         axs[2].set_xlabel(r"Wave vector $q = \frac{n}{\langle r_0 \rangle}$ [m$^{-1}$]")
 
-        plt.savefig(f"{SHARED_PATH}Abhijeet/dataAnalysisResults/power/{getCategoryString(categoryDict)}.png", dpi = 600, bbox_inches="tight")
+        plt.savefig(f"{SHARED_PATH}Abhijeet/dataAnalysisResults/power2/{getCategoryString(categoryDict)}.png", dpi = 600, bbox_inches="tight")
 
     #MEAN SHAPE NOW
     if boolShapes:

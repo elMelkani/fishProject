@@ -491,7 +491,7 @@ class shapeAnalysis:
 
             plotUntils = np.minimum(self.iterations*np.ones(fittedTimes.shape[0]), 1.8*fittedTimes).astype(int) #minimum should not be larger than self.iterations
             plotOptions = {'deviations': self.correlationDeviations[counter:until]}
-            plotAutocorrelations(axs.flat, self.tSequence, correlations, fittedTimes, fitters, plotUntils, 800, **plotOptions)
+            plotAutocorrelations(axs.flat, self.dt, correlations, fittedTimes, fitters, plotUntils, 800, **plotOptions)
             for i, ax in enumerate(axs.flat):
                 ax.set_xlabel(f"Mode {counter + i}")
 
@@ -716,38 +716,38 @@ class shapeAnalysis:
             self.giveSecondAxisWrapper(axes[i])
         return fig, axes
 
-def zeroTest(self, mode = 'normalizedSingleExp'):
+    def zeroTest(self, mode = 'normalizedSingleExp'):
 
-    parameterNames, bag = getParameterNames(mode)
-    nParams = len(parameterNames)
+        parameterNames, bag = getParameterNames(mode)
+        nParams = len(parameterNames)
 
-    qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
-    mid = self.modeMax//2
-    fitModeMin, fitModeMax = 5, mid
-    fitPowers = [None]*nParams # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
-    
-    cm = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+        qArray = np.arange(2, self.modeMax, dtype=float) # mode numbers
+        mid = self.modeMax//2
+        fitModeMin, fitModeMax = 5, mid
+        fitPowers = [None]*nParams # guess for powers for the power law of each fitting parameter; None means best one will be chosen.
+        
+        cm = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
-    if nParams == 2: # mode is normalized single exp
-        fig, axs = plt.subplots(1,2, constrained_layout = True, figsize=(16, 10))
-    else: # mode is normalized double exp
-        fig, axs = plt.subplots(2,3, constrained_layout = True, figsize=(16, 10))
+        if nParams == 2: # mode is normalized single exp
+            fig, axs = plt.subplots(1,2, constrained_layout = True, figsize=(16, 10))
+        else: # mode is normalized double exp
+            fig, axs = plt.subplots(2,3, constrained_layout = True, figsize=(16, 10))
 
-    for j, whichZero in enumerate([3,4,5,6,7]):
-        self.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode)
-        powerLawFits = [coef*(np.arange(2, self.modeMax, dtype=float)**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
-        newInits = np.array(powerLawFits).transpose()
-        self.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode)
+        for j, whichZero in enumerate([3,4,5,6,7]):
+            self.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = None, mode = mode)
+            powerLawFits = [coef*(np.arange(2, self.modeMax, dtype=float)**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
+            newInits = np.array(powerLawFits).transpose()
+            self.analyzeCorrelations(whichZero, fitModeMin, fitModeMax, fitPowers, inits = newInits, mode = mode)
 
-        fitParams = processParameters(self.complexExpFitParams, "byOmega", mode).copy()
+            fitParams = processParameters(self.complexExpFitParams, "byOmega", mode).copy()
+            for i, ax in enumerate(axs.flat):
+                ax.plot(qArray, fitParams[2:,i], 'o', color = cm[j], alpha = 0.3)
+                coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[2:,i][5:mid])
+                ax.plot(qArray, coef1 * qArray**(power1), label = rf"zero: {whichZero}, fit: {coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color = cm[j])
         for i, ax in enumerate(axs.flat):
-            ax.plot(qArray, fitParams[2:,i], 'o', color = cm[j], alpha = 0.3)
-            coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[2:,i][5:mid])
-            ax.plot(qArray, coef1 * qArray**(power1), label = rf"zero: {whichZero}, fit: {coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color = cm[j])
-    for i, ax in enumerate(axs.flat):
-        ax.set_ylabel(parameterNames[i])
-        ax.set_xlabel("Mode number $n$")
-        self.giveSecondAxisWrapper(ax)
-        ax.legend()
+            ax.set_ylabel(parameterNames[i])
+            ax.set_xlabel("Mode number $n$")
+            self.giveSecondAxisWrapper(ax)
+            ax.legend()
 
-    return fig, axs
+        return fig, axs

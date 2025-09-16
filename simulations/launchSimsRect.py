@@ -51,7 +51,7 @@ else:
 
 packing = 0.8
 N, iterations = 20000, 20000 #use N 4500
-Lx = 120*2
+Lx = 80*2
 Ly = np.pi*N*packing/Lx
 boundaryDynamics = True 
 
@@ -74,7 +74,7 @@ params = {
     "seed": 21
 }
 
-newF = 'Sep11Rect'
+newF = 'Sep16Rect'
 folder = os.path.join(REPO_PATH, f"simulations/savesRect/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

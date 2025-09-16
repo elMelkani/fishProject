@@ -61,12 +61,14 @@ def getShapeObject(eventX, gsd, isClockwise):
     print(eventX.path_to_save)
     folder = str(eventX.path_to_save) + "/"
     try:
-        if whichContour == 'raw':
-            contourPoints = np.load(f'{folder}raw_contours_for_raw.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
-            whereToSave = os.path.join(folder, "dataAnalysisRaw/")
-        elif whichContour == 'backgrounded':
-            contourPoints = np.load(f'{folder}raw_contours_for_backgrounded.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
-            whereToSave = os.path.join(folder, "dataAnalysisBackground/")
+        contourPoints = np.load(f'{folder}{whichContour}.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
+        whereToSave = os.path.join(folder, f"anal_{whichContour}/")
+        # if whichContour == 'raw':
+        #     contourPoints = np.load(f'{folder}raw_contours_for_raw.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
+        #     whereToSave = os.path.join(folder, "dataAnalysisRaw/")
+        # elif whichContour == 'backgrounded':
+        #     contourPoints = np.load(f'{folder}raw_contours_for_backgrounded.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
+        #     whereToSave = os.path.join(folder, "dataAnalysisBackground/")
         # elif whichContour == 'Contours_for_hamptons':
         #     contourPoints = np.load(f'{folder}Contours_for_hamptons.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
         #     whereToSave = os.path.join(folder, "../extra/")
@@ -95,11 +97,12 @@ def doAllAnalysis(shapeObject, whereToSave):
     # shapeObject.figRawShapes(whereToSave)
     figureSaver(*shapeObject.figPower(), rf'{whereToSave}power')
     figureSaver(*shapeObject.figMorphology(), f'{whereToSave}morphology') 
-    ppQs = np.arange(2, modeMax, 1) #in intervals of 10
     figureSaver(*shapeObject.figDispersion(normalizeBy = 'area'), f'{whereToSave}dispersion_area') 
     figureSaver(*shapeObject.figDispersion(normalizeBy = 'max'), f'{whereToSave}dispersion_max') 
     figureSaver(*shapeObject.figDispersion(normalizeBy = 'max', type = 'welch'), f'{whereToSave}dispersion_welch_max') 
     figureSaver(*shapeObject.figDispersion(normalizeBy = 'area', type = 'welch'), f'{whereToSave}dispersion_welch_area') 
+
+    ppQs = np.arange(2, modeMax, 1) #in intervals of 10
     types = [{'typeName': 'naive', 'fractionToTake':0.5}, {'typeName': 'normalizedWelch', 'nSegments': 8}, {'typeName': 'welch', 'nSegments': 8}]
     shapeObject.figDispersionSlices(whereToSave, normalizeBy = 'max', particularQs = ppQs, additionalTypes = types)
     figureSaver(*shapeObject.figDispersionParams(), f'{whereToSave}dispersion_fits') 
@@ -137,13 +140,15 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
     figureSaver(*shapeObject.figParams(mode), rf'{whereToSave}params')
     shapeObject.figAutoCorrelations(whereToSave, particularQs = [])
 
+    figureSaver(*shapeObject.zeroTest(mode), rf'{whereToSave}zeroTest')
+
     np.save(f'{whereToSave}fit.npy', shapeObject.prepareFitDict())
     print(f"Saved fit data to {whereToSave}.")
 
 particular = {'Year': 2024, 'Month': "March", 'Day': 1, 'Number': 00, 'Version': 0}
 doForAll = True # Set to False to only do the particular one
-mode = 'normalizedDoubleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
-whichContour = 'backgrounded' # Options: 'raw', 'backgrounded'
+mode = 'normalizedSingleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
+whichContour = 'raw_contours' # Options: 'raw', 'backgrounded', 'raw_contours'
 whichCSV = 'vortices' # Options: 'topological', 'vortices'
 
 df = pd.read_csv(os.path.join(SHARED_PATH, f"Maxime/csv_files/{whichCSV}.csv"), sep=';')
@@ -167,4 +172,7 @@ for ind, row in df.iterrows():
     if done == 1:
         doFit(shapeObject, whereToSave, mode)
         pass
+
+    # if ind > 5:
+    #     break
     # break

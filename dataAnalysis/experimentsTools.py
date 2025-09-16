@@ -20,6 +20,14 @@ def getLabelString(row, category = None):
         string = str(row['Month'])[:3]+str(row['Year'])[-2:]
     return string
 
+def getLabelStrings(df, rowIndices, category = None):
+    strings = []
+    for ind in rowIndices:
+        row = df.iloc[ind]
+        string = getLabelString(row, category)
+        strings.append(string)
+    return strings
+
 def getCategoryString(category):
     string = ''
     if category['Year'] is not None:
@@ -53,30 +61,61 @@ def isValidCombination(combination):
         return False
     return True
 
-def getDictofInfos(df, categoryDict, queries, whichFit = 'double', labelOptions = []):
-    infoDict = {
-        'labelStrings': [],
-        'gsds': []
-        }
+# def getDictofInfos(df, categoryDict, queries, whichFit = 'double', labelOptions = []):
+#     infoDict = {
+#         'labelStrings': [],
+#         'gsds': []
+#         }
+#     for query in queries:
+#         infoDict[query] = []
+#     for ind, row in df.iterrows():
+#         if not campaignChecker(row, categoryDict):
+#             continue
+#         print(f"Working on row {ind}: Day {row['Day']} {row['Month']} {row['Year']} video {row['Number']} version {row['Version']}")
+#         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
+#         folder = eventX.path_to_save / 'dataAnalysisBackground'
+#         if whichFit == 'double':
+#             toLoad = folder / 'analysis.npy' #TODO: generalize this
+#         elif whichFit == 'single':
+#             toLoad = folder / 'singleExp' / 'analysis.npy'
+#         else:
+#             print("Option not recognized")
+#             return 0
+#         try:
+#             analysisDict = np.load(toLoad, allow_pickle=True).item()
+#         except FileNotFoundError:
+#             print("No contours found")
+#             continue
+
+#         category = categoryDict.copy()
+#         if 'Year' in labelOptions:
+#             category['Year'] = row['Year']
+#         if 'Month' in labelOptions:
+#             category['Month'] = row['Month']
+#         if 'Day' in labelOptions:
+#             category['Day'] = row['Day']
+
+#         infoDict['labelStrings'].append(getLabelString(row, category))
+#         infoDict['gsds'].append(row['GSD'])
+#         for query in queries:
+#             infoDict[query].append(analysisDict[query])
+#     return infoDict
+
+def getDictofInfos(df, categoryDict, queries, loadFile, labelOptions = []):
+    infoDict = {} 
     for query in queries:
         infoDict[query] = []
+    infoDict['rowIndices'] = [] # default entries that will always be loaded
+    infoDict['gsds'] = []
     for ind, row in df.iterrows():
-        if not campaignChecker(row, categoryDict):
+        if not campaignChecker(row, categoryDict): # check if this row matches the category
             continue
-        print(f"Working on row {ind}: Day {row['Day']} {row['Month']} {row['Year']} video {row['Number']} version {row['Version']}")
+        print(f"Collecting data from row {ind}: Day {row['Day']} {row['Month']} {row['Year']} video {row['Number']} version {row['Version']}")
         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
-        folder = eventX.path_to_save / 'dataAnalysisBackground'
-        if whichFit == 'double':
-            toLoad = folder / 'analysis.npy' #TODO: generalize this
-        elif whichFit == 'single':
-            toLoad = folder / 'singleExp' / 'analysis.npy'
-        else:
-            print("Option not recognized")
-            return 0
         try:
-            analysisDict = np.load(toLoad, allow_pickle=True).item()
+            analysisDict = np.load(eventX.path_to_save / loadFile, allow_pickle=True).item()
         except FileNotFoundError:
-            print("No contours found")
+            print("Dict not found")
             continue
 
         category = categoryDict.copy()
@@ -87,7 +126,7 @@ def getDictofInfos(df, categoryDict, queries, whichFit = 'double', labelOptions 
         if 'Day' in labelOptions:
             category['Day'] = row['Day']
 
-        infoDict['labelStrings'].append(getLabelString(row, category))
+        infoDict['rowIndices'].append(ind)
         infoDict['gsds'].append(row['GSD'])
         for query in queries:
             infoDict[query].append(analysisDict[query])

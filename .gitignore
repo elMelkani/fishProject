@@ -6,10 +6,16 @@
 *.mp4
 *.toml
 *.log
+
+# tex file types:
 *.out
 *.aux
 *.bbl
 *.db_latexmk
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
 
 # folders:
 logs/*

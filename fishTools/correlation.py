@@ -7,6 +7,29 @@ import scipy.fft as sfft
 
 ### Helper functions: 
 
+def bestOverlapFraction(nSegments, n, overlapFraction):
+    """ 
+    Given nSegments, n, and a desired overlapFraction, finds the best possible overlapFraction that can be achieved by integer nperseg and step.
+    The essential theory is in the definition of divideForWelch.
+    """
+
+    # Compute segment length and step from the given overlap fraction and desired number of segments
+    denom = nSegments - (nSegments - 1) * overlapFraction
+    nperseg = int(np.floor(n / denom))
+    step = int(np.floor(n * (1 - overlapFraction)/denom))
+    #use floor to underestimate nperseg and step to avoid exceeding the length of x
+
+    return step, n - step * (nSegments - 1) # adjusts nperseg slightly if equation not exactly satisfied
+
+    total_covered = step * (nSegments - 1) + nperseg
+
+    if total_covered == n:
+        return step, nperseg 
+    if total_covered < n: #
+        return step, n - step * (nSegments - 1) # increase nperseg to cover the whole signal 
+    if total_covered > n: #should not happen because of underestimation earlier
+        return step, n - step * (nSegments - 1) # increase nperseg to cover the whole signal 
+
 def divideForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, window = 'hann'):
     """ 
     Finds parameters to divide the input signal into segments for Welch's method.
@@ -26,18 +49,7 @@ def divideForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0.5, w
     if nSegments is None and nperseg is None:
         nSegments = 4  # Default number of segments if nothing is provided
     if nSegments is not None:
-        # Compute segment length and step from overlap fraction and desired number of segments
-        denom = nSegments - (nSegments - 1) * overlapFraction
-        nperseg = int(np.floor(n / denom))
-        step = int(np.floor(n * (1 - overlapFraction)/denom))
-        #use floor to underestimate nperseg and step to avoid exceeding the length of x
-
-        # Adjust if rounding caused mismatch
-        total_covered = step * (nSegments - 1) + nperseg
-        if total_covered > n: #should not happen
-            print('Time correlation warning: Total larger')
-            nperseg -= (total_covered - n)
-            step = int(np.floor(nperseg * (1 - overlapFraction)))
+        step, nperseg = bestOverlapFraction(nSegments, n, overlapFraction)
     elif nperseg is not None: # If nperseg is provided, calculate step based on overlapFraction
         # if nperseg < n:
         step = int(np.floor(nperseg * (1 - overlapFraction)))
@@ -72,15 +84,19 @@ def getSegmentsForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0
         # if start + nperseg > len(x): # even when the total length is not covered perfectly, this computed value should only be less than the length of x 
         #     break
         seg = x[start:start + nperseg]
-        if len(seg) < nperseg:
-            if nSegments is not None:
-                # Shouldn't happen if everything is aligned
-                print(f"Warning: Segment {i} is shorter than nperseg = {nperseg}. Length: {len(seg)}")
-            if len(seg) == 0:
-                # print("Segment of zero length. Skipping.")
-                break
-            seg = np.pad(seg, (0, nperseg - len(seg)))
+        if start + nperseg >= len(x): # last segment
             continueLooping = False
+            if len(seg) < nperseg:
+                if nSegments is not None:
+                    # Shouldn't happen if everything is aligned
+                    print(f"Warning: Segment {i} is shorter than nperseg = {nperseg}. Length: {len(seg)}")
+                    print(f"Step {step}, len(x) {len(x)}, nperseg {nperseg}, len(win) {len(win)}.")
+                if len(seg) == 0: # this should not happen; only here as safety.
+                    # print("Segment of zero length. Skipping.")
+                    break
+                seg = np.ravel(seg)          # make sure seg is 1-D before padding
+                seg = np.pad(seg, (0, nperseg - len(seg)))
+            
         seg = seg.flatten() * win.flatten()
         segments.append(seg)
         i += 1
