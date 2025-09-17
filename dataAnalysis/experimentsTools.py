@@ -4,19 +4,94 @@ from scipy.interpolate import RegularGridInterpolator
 
 from fishTools.handler import VideoHandler
 
+def getEvent(df, categoryDict = None, row = None):
+    if row is not None:
+        eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
+    elif categoryDict is not None:
+        dfFiltered = df.copy()
+        for key, value in categoryDict.items():
+            dfFiltered = dfFiltered[dfFiltered[key] == value]
+        if len(dfFiltered) == 0:
+            raise ValueError(f"No event found for {categoryDict}")
+        elif len(dfFiltered) > 1:
+            raise ValueError(f"Multiple events found for {categoryDict}, please specify more details: {dfFiltered[['Year', 'Month', 'Day', 'Number', 'Version']]}")
+        row = dfFiltered.iloc[0].to_dict()
+        eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
+    else:
+        raise ValueError("Please provide either categoryDict or index")
+    eventX.creatorRow = row
+    return eventX
+
+def campaignChecker(row, category):
+    """ Checks if a row matches the category
+    """
+    if category.get('School_ID', None) is not None: # first check school ID if given
+        if row['School_ID'] != category['School_ID']:
+            return False
+    if category.get('Year', None) is not None:
+        if row['Year'] != category['Year']:
+            return False
+    if category.get('Month', None) is not None:
+        if row['Month'] != category['Month']:
+            return False
+    if category.get('Day', None) is not None:
+        if row['Day'] != category['Day']:
+            return False
+    return True
+
+def getCategoryString(category): # string to label the category
+    if category.get('School_ID', None) is not None: # first check school ID if given
+        return '_School_' + str(category['School_ID'])
+    string = ''
+    if category.get('Year', None) is not None:
+        string += str(category['Year'])
+    if category.get('Month', None) is not None:
+        string += '_' + str(category['Month'])[:3]
+    if category.get('Day', None) is not None:
+        string += '_' + str(category['Day'])
+    if string == '':
+        string = 'all'
+    return string
+
+def getAllCategories():
+    def isValidCombination(combination):
+        if combination['Year'] is None and combination['Month'] is not None:
+            return False
+        if combination['Year'] is None and combination['Day'] is not None:
+            return False
+        if combination['Month'] is None and combination['Day'] is not None:
+            return False
+        return True
+    years = [2022, 2023, 2024, None]
+    months = ['February', 'March', 'November', 'December', None]
+    days = [1, 2, 3, 4, 5, None]
+    allProducts = [
+        {'Year': y, 'Month': m, 'Day': d}
+        for y, m, d in product(years, months, days)
+    ]
+    combinationsDateWise = [x for x in allProducts if isValidCombination(x)]
+
+    schoolIds = [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 13, 16, 17, 19, 22, 23, 27, 28, 29]
+    combinationsSchoolWise = [
+        {'School_ID': sid}
+        for sid in schoolIds
+    ]
+    return combinationsDateWise, combinationsSchoolWise
+
 def getLabelString(row, category = None):
     if category is None:
         string = str(row['Month'])[:3]+str(row['Year'])[-2:]+"_"+str(row['Day'])+"_"+str(row['Number'])+"_"+str(row['Version'])
-    elif category['Year'] is not None:
-        if category['Month'] is not None:
-            if category['Day'] is not None:
+    elif category.get('School_ID', None) is not None:
+        string = str(row['Month'])[:3]+str(row['Year'])[-2:]+"_"+str(row['Day'])+"_"+str(row['Number'])+"_"+str(row['Version'])
+    elif category.get('Year', None) is not None:
+        if category.get('Month', None) is not None:
+            if category.get('Day', None) is not None:
                 string = str(row['Month'])[:3]+str(row['Year'])[-2:]+"_"+str(row['Day'])+"_"+str(row['Number'])+"_"+str(row['Version'])
             else:
                 string = str(row['Month'])[:3]+str(row['Year'])[-2:]+"_"+str(row['Day'])
         else:
             string = str(row['Month'])[:3]+str(row['Year'])[-2:]
     else:
-        # string = str(row['Year'])
         string = str(row['Month'])[:3]+str(row['Year'])[-2:]
     return string
 
@@ -27,79 +102,6 @@ def getLabelStrings(df, rowIndices, category = None):
         string = getLabelString(row, category)
         strings.append(string)
     return strings
-
-def getCategoryString(category):
-    string = ''
-    if category['Year'] is not None:
-        string += str(category['Year'])
-    if category['Month'] is not None:
-        string += '_' + str(category['Month'])[:3]
-    if category['Day'] is not None:
-        string += '_' + str(category['Day'])
-    if string == '':
-        string = 'all'
-    return string
-
-def campaignChecker(row, category):
-    if category['Year'] is not None:
-        if row['Year'] != category['Year']:
-            return False
-    if category['Month'] is not None:
-        if row['Month'] != category['Month']:
-            return False
-    if category['Day'] is not None:
-        if row['Day'] != category['Day']:
-            return False
-    return True
-
-def isValidCombination(combination):
-    if combination['Year'] is None and combination['Month'] is not None:
-        return False
-    if combination['Year'] is None and combination['Day'] is not None:
-        return False
-    if combination['Month'] is None and combination['Day'] is not None:
-        return False
-    return True
-
-# def getDictofInfos(df, categoryDict, queries, whichFit = 'double', labelOptions = []):
-#     infoDict = {
-#         'labelStrings': [],
-#         'gsds': []
-#         }
-#     for query in queries:
-#         infoDict[query] = []
-#     for ind, row in df.iterrows():
-#         if not campaignChecker(row, categoryDict):
-#             continue
-#         print(f"Working on row {ind}: Day {row['Day']} {row['Month']} {row['Year']} video {row['Number']} version {row['Version']}")
-#         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
-#         folder = eventX.path_to_save / 'dataAnalysisBackground'
-#         if whichFit == 'double':
-#             toLoad = folder / 'analysis.npy' #TODO: generalize this
-#         elif whichFit == 'single':
-#             toLoad = folder / 'singleExp' / 'analysis.npy'
-#         else:
-#             print("Option not recognized")
-#             return 0
-#         try:
-#             analysisDict = np.load(toLoad, allow_pickle=True).item()
-#         except FileNotFoundError:
-#             print("No contours found")
-#             continue
-
-#         category = categoryDict.copy()
-#         if 'Year' in labelOptions:
-#             category['Year'] = row['Year']
-#         if 'Month' in labelOptions:
-#             category['Month'] = row['Month']
-#         if 'Day' in labelOptions:
-#             category['Day'] = row['Day']
-
-#         infoDict['labelStrings'].append(getLabelString(row, category))
-#         infoDict['gsds'].append(row['GSD'])
-#         for query in queries:
-#             infoDict[query].append(analysisDict[query])
-#     return infoDict
 
 def getDictofInfos(df, categoryDict, queries, loadFile, labelOptions = []):
     infoDict = {} 
@@ -149,11 +151,3 @@ def timeCorrelationInterpolator(correlations, tSequence, radiusInMeters):
     )
     return interpFunc
 
-years = [2022, 2023, 2024, None]
-months = ['February', 'March', 'November', 'December', None]
-days = [1, 2, 3, 4, 5, None]
-allProducts = [
-    {'Year': y, 'Month': m, 'Day': d}
-    for y, m, d in product(years, months, days)
-]
-combinations = [x for x in allProducts if isValidCombination(x)]

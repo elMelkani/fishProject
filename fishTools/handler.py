@@ -29,8 +29,10 @@ class VideoHandler:
         self.N = int(float(N))
 
         self.event_name = Path(f"Abaco_{self.month}_{self.year}")
-        self.path_to_raw_videos = Path("Fish/Data")
+        # self.path_to_raw_videos = Path("Fish/Data")
         self.path_to_corrected_videos = Path("Maxime/Corrected")
+
+        self.creatorRow = None
 
         if config:
             self._configure_paths()
@@ -48,12 +50,19 @@ class VideoHandler:
             raise EnvironmentError("Unsupported operating system. This code is designed for MacOS or Linux. If you are using Windows it's still time to upgrade ;)")
         
         """Configure file paths based on parameters."""
-        path_to_raw_videos = main_path / self.path_to_raw_videos
+        # path_to_raw_videos = main_path / self.path_to_raw_videos
         path_to_corrected_videos = main_path / self.path_to_corrected_videos
  
         # Configure video path and output directory
-        self.path_to_video = path_to_raw_videos / self.event_name / self.day / f"DJI_{self.number}.MOV"
+        # self.path_to_video = path_to_raw_videos / self.event_name / self.day / f"DJI_{self.number}.MOV"
         self.path_to_save = path_to_corrected_videos / self.event_name / self.day / f"DJI_{self.number}_{self.version}"
+
+    def getPlotPath(self, whichContour: str, plotName : str, mode : str | None = None) -> str:
+        """Get the path to save a specific type of plot."""
+        if mode is None:
+            return self.path_to_save / ('anal_' + whichContour) / plotName
+        else:
+            return self.path_to_save / ('anal_' + whichContour) / mode / plotName
 
     def get_contours(self) -> np.ndarray:
         contours = np.load(self.path_to_save / f"raw_contours.npy", allow_pickle=True)
