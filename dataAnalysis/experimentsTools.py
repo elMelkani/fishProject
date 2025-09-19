@@ -4,7 +4,7 @@ from scipy.interpolate import RegularGridInterpolator
 
 from fishTools.handler import VideoHandler
 
-def getEvent(df, categoryDict = None, row = None):
+def getEvent(df, categoryDict = None, row = None, multiple = False):
     if row is not None:
         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
     elif categoryDict is not None:
@@ -14,13 +14,16 @@ def getEvent(df, categoryDict = None, row = None):
         if len(dfFiltered) == 0:
             raise ValueError(f"No event found for {categoryDict}")
         elif len(dfFiltered) > 1:
-            raise ValueError(f"Multiple events found for {categoryDict}, please specify more details: {dfFiltered[['Year', 'Month', 'Day', 'Number', 'Version']]}")
-        row = dfFiltered.iloc[0].to_dict()
-        eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
+            if not multiple:
+                raise ValueError(f"Multiple events found for {categoryDict}, either activate 'multiple' flag or specify more details: {dfFiltered[['Year', 'Month', 'Day', 'Number', 'Version']]}")
     else:
         raise ValueError("Please provide either categoryDict or index")
-    eventX.creatorRow = row
-    return eventX
+    eventList = []
+    for _, row in dfFiltered.iterrows(): 
+        eventX = VideoHandler(year=row['Year'], month=row['Month'], day=row['Day'], number=row['Number'], version=row['Version'], N=10)
+        eventX.creatorRow = row
+        eventList.append(eventX)
+    return eventList
 
 def campaignChecker(row, category):
     """ Checks if a row matches the category

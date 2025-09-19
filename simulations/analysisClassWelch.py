@@ -224,7 +224,8 @@ class shapeAnalysis:
                     initParams = np.array([1, 1])
             else:
                 initParams = inits[i-2] #conventionally inits provided start from mode 2
-            tSeq = np.arange(corr.shape[0])
+            iters = corr.shape[0]
+            tSeq = np.linspace(0, iters*self.dt, iters)
             (complexExpFit[i], errorsFit[i], fittedTimes[i], fitter, _) = getFit(tSeq, corr, whichZero, initParams = initParams, mode = mode)
             fitters.append(fitter)
         if nParams == 7:

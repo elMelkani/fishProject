@@ -48,7 +48,7 @@ whichContour = 'raw_contours' # Options: 'raw', 'backgrounded'
 mode = 'normalizedSingleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 combinationsDateWise, combinationsSchoolWise = getAllCategories()
 
-boolPower = True
+boolPower = False
 boolFit = True
 boolShapes = False
 

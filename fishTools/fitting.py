@@ -275,6 +275,32 @@ def residualsPowerLaw(params, x, y, func = 'powerLaw', diffBy = 'linear'):
         diff = fittingFunctionValues - y #difference between y points and prediction
     return diff
 
+### two power
+
+def twoPowers(x, pows, c1, c2):
+    return c1 * np.power(x, pows[0]) + c2 * np.power(x, pows[1])
+
+def fitTwoPowers(x, y, params, func = 'fixCoef', diffBy = 'linear', pows = [1,3]):
+    if func == 'fixCoef':
+        # The parameters are c1, c2
+        boundsToGive = ([-np.inf, -np.inf], [np.inf, np.inf])
+    result = least_squares(residualsTwoPowers, x0 = params, bounds = boundsToGive, args = (x, y, func, diffBy, pows), method='trf')
+    return result.x, result.cost
+
+def residualsTwoPowers(params, x, y, func = 'powerLaw', diffBy = 'linear', pows = [1,3]):
+    if func == 'fixCoef':
+        # The parameters are c1, c2
+        fittingFunctionValues = twoPowers(x, pows, *params)
+    if diffBy == 'log': #use only with positiveCoefPowerLaw
+        mask = y > 0
+        x2 = x[mask]  # Remove problematic points to avoid division by zero or invalid operations involving log
+        y2 = y[mask]
+        fittingFunctionValues = twoPowers(x2, pows, *params)
+        diff = np.log(fittingFunctionValues) - np.log(y2)
+    else:
+        diff = fittingFunctionValues - y #difference between y points and prediction
+    return diff
+
 ### for spectral density fitting
 
 def normalizedLorentzian(oms, om0, gamma):
