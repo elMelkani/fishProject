@@ -12,6 +12,9 @@ import pandas as pd
 import matplotlib.colors as mcolors
 from tqdm import tqdm
 
+import sys
+sys.path.append("/Volumes/Home Bartololab3/fishProject")
+
 import init_phycalc
 from fishSimulateFunctions import normalizeAngle, getOrderParameters, shapePercentageOrderParameter
 from fishTools.fileManagement import REPO_PATH, loadDictFromCSV
@@ -78,7 +81,8 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
         cos, sin= np.cos(orient), np.sin(orient)
 
         if kinematicInfo:
-            if startIter + i > startNow and startIter + i < endNow:
+            # if startIter + i > startNow and startIter + i < endNow:
+            if True:
                 recording = '|R'
             else:
                 recording = '|'
@@ -123,10 +127,10 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = 'may14'
+newF = 'may19'
 seeds = range(12) # 0 to 11
-seeds = [2,3,4,5,6,7,8,9,10,11] # 2 to 11
-seeds = [8,10]
+# seeds = [2,3,4,5,6,7,8,9,10,11] # 2 to 11
+# seeds = [8,10]
 
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
@@ -136,15 +140,16 @@ startIter = 0
 plotEvery = 10 #plot every nth iteration
 
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
-df = pd.read_csv(f'{runFolder}analyses.csv', sep=',')
+# df = pd.read_csv(f'{runFolder}analyses.csv', sep=',')
 # if __name__ == '__main__':
-for ind, row in df.iterrows():
+# for ind, row in df.iterrows():
+for seed in seeds:
     endIter = 50000
-    seed = int(row['seed'])
+    # seed = int(row['seed'])
     if seed not in seeds:
         continue
-    startNow = int(row['startIter'])
-    endNow = int(row['endIter'])
+    # startNow = int(row['startIter'])
+    # endNow = int(row['endIter'])
     path = f"{runFolder}run{seed}/{fileNamePrefix}"
     poss= []
     orients = []

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from encodings.punycode import T
 import matplotlib.pyplot as plt
 import numpy as np
 import math
@@ -269,6 +268,8 @@ def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, pl
     return ax, start, end
 
 def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-", alpha = 1.0):
+    numUnique = len(set(labels))
+    colorsHUSL = sns.color_palette("husl", numUnique)
     usedLabels = set()
     colorCounter = -1 # will become 0 with the first iteration
     for i, label in enumerate(labels):
@@ -279,9 +280,10 @@ def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-", alpha = 
         else:
             plotLabel = None  # no label
         if plotKind == 'plot':
-            ax.plot(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1) 
+            ax.plot(xs[i], ys[i], color = colorsHUSL[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1) 
         elif plotKind == 'scatter':
-            ax.scatter(xs[i], ys[i], color = colors[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1)
+            ax.scatter(xs[i], ys[i], color = colorsHUSL[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1)
 
 # colors = plt.cm.tab10.colors
-colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']
+# colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']
+# colorsHUSL = sns.color_palette("husl", 20)

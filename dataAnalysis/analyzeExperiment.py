@@ -12,16 +12,12 @@ sys.path.append("/Volumes/Home Bartololab3/fishProject")
 
 import init_phycalc
 from simulations.analysisClass import shapeAnalysis
-from fishTools.fileManagement import SHARED_PATH, createFolder
+from fishTools.fileManagement import SHARED_PATH, createFolder, figureSaver
 from fishTools.handler import VideoHandler
 from fishTools.fitting import processParameters
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
 plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
-
-def figureSaver(fig, axes, name):
-    fig.savefig(name)
-    plt.close(fig)
 
 def getModeMax(radius, gsd):
     physicalRadius = radius * gsd

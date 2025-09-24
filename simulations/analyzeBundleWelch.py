@@ -84,7 +84,7 @@ for ind, row in df.iterrows():
         dict = np.load(f'{path}{mode}/zero{whichZero}_analysis.npy', allow_pickle=True).item()
         dictsFit.append(dict)
 
-periodMultiple = 8
+periodMultiple = 16 # how many periods to use for the segment length in welch
 
 path = f"{runFolder}totalWelch_{periodMultiple}/"
 createFolder(path) #makes folder only if it does not already exist
@@ -188,7 +188,7 @@ if boolGetCorrelations:
             ax.scatter(qArray, fitParams[:,i], color='black')
             ax.set_xlabel("Mode number $n$")
             ax.set_ylabel(parameterNames[i])
-            ax.plot(qArray, powerLawFits[i], label=rf'{shapeObject.fitParamsPowerLawCoefs[i]:.1e} $q^{{{shapeObject.fitParamsPowers[i]:.1f}}}$', linestyle='--')
+            ax.plot(qArray, powerLawFits[i], label=rf'{shapeObject.fitParamsPowerLawCoefs[i]:.1e} $n^{{{shapeObject.fitParamsPowers[i]:.1f}}}$', linestyle='--')
             ax.legend()
 
         fig.savefig(f"{path}{mode}Fit.png", dpi = 600)

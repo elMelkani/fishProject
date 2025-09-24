@@ -91,9 +91,12 @@ def getSegmentsForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0
                     # Shouldn't happen if everything is aligned
                     print(f"Warning: Segment {i} is shorter than nperseg = {nperseg}. Length: {len(seg)}")
                     print(f"Step {step}, len(x) {len(x)}, nperseg {nperseg}, len(win) {len(win)}.")
-                if len(seg) == 0: # this should not happen; only here as safety.
-                    # print("Segment of zero length. Skipping.")
-                    break
+                if len(seg) < nperseg//4: # if less than a quarter of the segment length
+                    if i > 0: # if not the first segment of this signal, we discard.
+                        print(f"Warning: Segment {i} is of length {len(seg)} while nperseg = {nperseg}. Segment discarded.")
+                        break
+                    else: # if the first segment, we don't discard it so that we at least have one segment to work with.
+                        print(f"Warning: Segment {i} is of length {len(seg)} while nperseg = {nperseg}. Segment will be padded.")
                 seg = np.ravel(seg)          # make sure seg is 1-D before padding
                 seg = np.pad(seg, (0, nperseg - len(seg)))
             
@@ -103,6 +106,23 @@ def getSegmentsForWelch(x, nSegments = None, nperseg = None, overlapFraction = 0
     if len(segments) == 0:
         raise ValueError("No segments could be made.")
     return segments
+
+def getSegmentsForWelchFromManySignals(lis, nperseg, overlapFraction = 0.5, window = 'hann'):
+    """ 
+    Divides a list of input signals into segments of length nperseg (with possible modifications) for Welch's method.
+    """
+    maxLen = max(len(x) for x in lis)
+    # minLen = min(len(x) for x in lis)
+    if nperseg > maxLen:
+        print(f"Warning: nperseg {nperseg} is greater than the maximum length of input signals. Setting nperseg to {maxLen//2}.")
+        nperseg = maxLen//2
+
+    allSegs = []
+    for x in lis:
+        segments = getSegmentsForWelch(x, nSegments = None, nperseg = nperseg, overlapFraction = overlapFraction, window = window)
+        allSegs.extend(segments)
+
+    return allSegs
 
 ### Time correlation functions:
 
@@ -278,14 +298,20 @@ def dispersionCalculationWelch(deltaQs, samplingRate = 1, normalizeBy = None, se
 
 ### Other:
 
-def getCommonInterpolation(xs, ys, numPoints = 500, interpolationType = 'linear'):
+def getCommonInterpolation(xs, ys, numPoints = 500, interpolationType = 'linear', minSeries = -1):
     """
     xs: list of x arrays of different lengths sampled at different times
     ys: list of y arrays of corresponding values
     numPoints: number of points to interpolate to
+    interpolationType: passed to scipy.interpolate.interp1d
+    minSeries: decides range of interpolation based on whether there are at least minSeries number of overlapping series in that range
     """
-    xMin = max(xn.min() for xn in xs)# avoid extrapolation
-    xMax = min(xn.max() for xn in xs)
+    if minSeries == -1: # Restrict to where all data series overlap
+        xMin = max(xn.min() for xn in xs)
+        xMax = min(xn.max() for xn in xs)
+    else: # Use full extent but will delete the edges later
+        xMin = min(xn.min() for xn in xs)
+        xMax = max(xn.max() for xn in xs)
     xCommon = np.linspace(xMin, xMax, numPoints)
     y_interp_list = []
     for xn, yn in zip(xs, ys):
@@ -293,6 +319,12 @@ def getCommonInterpolation(xs, ys, numPoints = 500, interpolationType = 'linear'
         y_interp = interp_fn(xCommon) # interpolates this pair of x and y into the common x
         y_interp_list.append(y_interp)
     Y = np.vstack(y_interp_list)  # shape: (num_curves, num_points)
+
+    if not minSeries == -1: # Keep only columns with at least minSeries non-nan values
+        valid_mask = np.sum(~np.isnan(Y), axis=0) >= minSeries
+        xCommon = xCommon[valid_mask]
+        Y = Y[:, valid_mask]
+    
     return xCommon, Y
 
 def combineData(correlations):

@@ -570,15 +570,15 @@ class shapeAnalysis:
             for ind in range(nAxes):
                 ax = axes.flat[ind]
                 coef1, power1 = fitPowerLaw(qArray[5:mid], fitParams[:,ind][5:mid])
-                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color='r')
+                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$n^{{{power1:.1f}}}$", linestyle='--', color='r')
                 coef1, power1 = fitPowerLaw(qArray[mid:], fitParams[:,ind][mid:])
-                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$q^{{{power1:.1f}}}$", linestyle='--', color='g')
+                ax.plot(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$n^{{{power1:.1f}}}$", linestyle='--', color='g')
                 ax.set_ylabel(parameterNames[ind])
         else:
             powerLawFits = [coef*(qArray**power) for coef, power in zip(self.fitParamsPowerLawCoefs, self.fitParamsPowers)]
             for axInd, indicesForAxis in enumerate(bag):
                 for paramInd in indicesForAxis:
-                    axes.flat[axInd].plot(qArray, powerLawFits[paramInd], label=rf'{self.fitParamsPowerLawCoefs[paramInd]:.1e} $q^{{{self.fitParamsPowers[paramInd]:.1f}}}$', linestyle='--')
+                    axes.flat[axInd].plot(qArray, powerLawFits[paramInd], label=rf'{self.fitParamsPowerLawCoefs[paramInd]:.1e} $n^{{{self.fitParamsPowers[paramInd]:.1f}}}$', linestyle='--')
 
         axToPlot = 0 if mode == 'normalizedSingleExp' else 1 # if normalized single exp, we plot mean speed on first axis, otherwise on second
         self.plotMeanSpeed(axes[axToPlot], qArray)
