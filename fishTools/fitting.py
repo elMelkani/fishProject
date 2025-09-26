@@ -135,9 +135,17 @@ def processParameters(params, protocol, mode = 'doubleExp'):
                 newParams = [params[i][1], params[i][0], -params[i][2], params[i][5], params[i][6], params[i][3], params[i][4]] #exchange the terms in the sum
                 params[i] = np.array(newParams)
         elif mode == 'normalizedDoubleExp':
+            def exchangeParams(p):
+                return [1 - p[0], -p[1], p[4], p[5], p[2], p[3]] #exchange the terms in the sum
             if (protocol == "byOmega" and params[i][2] < params[i][4]) or (protocol == "byAmplitude" and params[i][0] < 1 - params[i][0]): 
-                newParams = [1 - params[i][0], -params[i][1], params[i][4], params[i][5], params[i][2], params[i][3]] #exchange the terms in the sum
+                newParams = exchangeParams(params[i])
                 params[i] = np.array(newParams)
+            elif protocol == "byFullAmplitude":
+                fullAmp1 = np.sqrt(params[i][0]**2 + params[i][1]**2)
+                fullAmp2 = np.sqrt((1 - params[i][0])**2 + params[i][1]**2)
+                if fullAmp1 < fullAmp2:
+                    newParams = exchangeParams(params[i])
+                    params[i] = np.array(newParams)
     return params
 
 def findNthZero(x, y, whichZero:int):

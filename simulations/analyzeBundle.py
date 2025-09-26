@@ -16,7 +16,7 @@ from fishTools.plotting import addManyPlots, plotAutocorrelations, plotDispersio
 ####CHANGE THESE:
 runType = 'savesRect' # Options: 'saves' and 'savesRect'
 newF = 'July30Rect'
-seeds = range(9)
+seeds = range(9) # typically range(12) for 'saves' and range(9) for 'savesRect'
 
 runFolder = os.path.join(REPO_PATH, f"simulations/{runType}/{newF}/")
 fileNamePrefix = ""

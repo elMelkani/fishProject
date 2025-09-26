@@ -15,7 +15,9 @@ from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
 from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, readSimulationPickle
 matplotlib.use('Agg')  # non-interactive backend
 
-cmap=sns.color_palette("icefire", as_cmap=True)
+
+colPal = "hsv" # "hsv" or "icefire"
+cmap = sns.color_palette(colPal, as_cmap=True)
 
 def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showInteractionZones = True):
     Lx = float(params["Lx"])
@@ -49,7 +51,7 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     if showShapes:
         plotShape, = ax.plot([], [], 'r-', lw=2)
     if fishObject == "quiver":
-        qv = ax.quiver(poss[startIter,:,0], poss[startIter,:,1], np.cos(orients[startIter,:]), np.sin(orients[startIter,:]), normalizeAngle(orients[startIter,:]), clim=[-np.pi, np.pi], cmap=sns.color_palette("icefire", as_cmap=True))
+        qv = ax.quiver(poss[startIter,:,0], poss[startIter,:,1], np.cos(orients[startIter,:]), np.sin(orients[startIter,:]), normalizeAngle(orients[startIter,:]), clim = [-np.pi, np.pi], cmap = cmap)
     elif fishObject == "rings":
         rr = params['rr']
         circAll=[]

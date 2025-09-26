@@ -20,7 +20,9 @@ from fishSimulateFunctions import normalizeAngle, getOrderParameters, shapePerce
 from fishTools.fileManagement import REPO_PATH, loadDictFromCSV
 matplotlib.use('Agg')  # non-interactive backend
 
-cmap=sns.color_palette("icefire", as_cmap=True)
+colPal = "hsv" # "hsv" or "icefire"
+cmap = sns.color_palette(colPal, as_cmap=True)
+
 def circular_colormap(value):
     # Normalize the value to the range [0, 1] with periodicity
     normalized_value = (value + 2 * np.pi) % (2 * np.pi) / (2 * np.pi)
@@ -51,9 +53,8 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     if showShapes:
         plotShape, = ax.plot([], [], 'r-', lw=2)
     if fishObject == "quiver":
-        qv = ax.quiver(poss[startIter,:,0], poss[startIter,:,1], np.cos(orients[startIter,:]), np.sin(orients[startIter,:]), normalizeAngle(orients[startIter,:]), clim=[-np.pi, np.pi], cmap=sns.color_palette("icefire", as_cmap=True))
+        qv = ax.quiver(poss[startIter,:,0], poss[startIter,:,1], np.cos(orients[startIter,:]), np.sin(orients[startIter,:]), normalizeAngle(orients[startIter,:]), clim=[-np.pi, np.pi], cmap=cmap)
     elif fishObject == "rings":
-        rr = params['rr']
         circAll=[]
         for j in range(N):
             circ = plt.Circle((poss[startIter,j,0],poss[startIter,j,1]), rr/2, edgecolor = cmap(normalizeAngle(orients[0,j])), linewidth=2, linestyle = 'solid', alpha=1, fill=False)
@@ -127,10 +128,11 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = 'may19'
+newF = 'may14'
 seeds = range(12) # 0 to 11
 # seeds = [2,3,4,5,6,7,8,9,10,11] # 2 to 11
 # seeds = [8,10]
+seeds = [2]
 
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
@@ -176,4 +178,4 @@ for seed in seeds:
 
     polarizations, millings, shapePercentages = getOrderParameters(poss, orients, shapes)
 
-    makeVideo(fishObject = "quiver", kinematicInfo = True, showShapes = True, showInteractionZones = True)
+    makeVideo(fishObject = "rings", kinematicInfo = True, showShapes = True, showInteractionZones = True)
