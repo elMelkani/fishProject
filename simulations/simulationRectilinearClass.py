@@ -93,7 +93,7 @@ class fishSimulationRect:
 
             if self.boundaryDynamics:
                 pos[:,0] += cos*v0
-            else:
+            else: # subtract the center of mass movement
                 comXMove = v0*np.sum(cos)/self.N
                 pos[:,0] += cos*v0 - comXMove
 

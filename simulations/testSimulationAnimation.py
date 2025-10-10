@@ -19,7 +19,7 @@ import sys
 sys.path.append('/Volumes/Home Bartololab3/fishProject')
 
 from simulationRectilinearClass import fishSimulationRect
-from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter
+from fishSimulateFunctions import normalizeAngle, polarizationOrderParameter, shapePercentageOrderParameter
 
 plt.ioff() #turn off interactive mode
 np.random.seed(123)
@@ -40,11 +40,15 @@ def randomPositions():
     iPos[:,1] += posRads*np.sin(posAngs)
     return iPos
 
-N, iterations = 4000, 20000 #use N 4500
-Lx = 80*2
-packing = 0.8
-Ly = np.pi*N*packing/Lx
-boundaryDynamics = True 
+N, iterations = 1000, 20000 #use N 4500
+boundaryDynamics = False 
+if boundaryDynamics:
+    Lx = 40*2
+    packing = 0.8
+    Ly = np.pi*N*packing/Lx
+else:
+    Lx = 80
+    Ly = 80
 
 params = {
     "rr": 1.0, #radius of repulsion zone
@@ -138,8 +142,16 @@ def animate(i):
         boundaryLine.set_ydata([guideValue, guideValue])
         animationTuple += (boundaryLine,)
 
-    plotShape.set_data(shape[:,0], shape[:,1])
-    animationTuple = animationTuple + (plotShape,)
+        plotShape.set_data(shape[:,0], shape[:,1])
+        animationTuple = animationTuple + (plotShape,)
+    
+    else:
+        _, indexMax = shapePercentageOrderParameter(shape)
+        if indexMax is not None: # multiple shapes
+            shape = shape.geoms[indexMax]
+        shape_x, shape_y = shape.exterior.coords.xy # i return a polygon type for this case
+        plotShape.set_data(shape_x, shape_y)
+        animationTuple = animationTuple + (plotShape,)
 
     # pol = polarizationOrderParameter(pos, orient)
     meanPol = np.mean(np.exp(1j*orient))

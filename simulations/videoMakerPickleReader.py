@@ -28,6 +28,10 @@ def circular_colormap(value):
     normalized_value = (value + 2 * np.pi) % (2 * np.pi) / (2 * np.pi)
     return cmap(normalized_value)
 
+def colorFromAngle(angles, alpha=1.0):
+    colors = circular_colormap(normalizeAngle(angles))
+    return (*colors[:3], alpha)
+
 def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showInteractionZones = True):
     L = float(params['L'])
     N = int(params["N"])
@@ -57,17 +61,17 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     elif fishObject == "rings":
         circAll=[]
         for j in range(N):
-            circ = plt.Circle((poss[startIter,j,0],poss[startIter,j,1]), rr/2, edgecolor = cmap(normalizeAngle(orients[0,j])), linewidth=2, linestyle = 'solid', alpha=1, fill=False)
+            circ = plt.Circle((poss[startIter,j,0],poss[startIter,j,1]), rr/2, edgecolor = colorFromAngle(orients[0,j], alpha=0.5), linewidth=2, linestyle = 'solid', fill=False)
             circAll.append(ax.add_artist(circ))
     if showInteractionZones:
         N2 = 1
         circAtt = []
         circOri = []
         for i in range(N2):
-            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ra, facecolor=mcolors.to_rgba('green', alpha=0.2), edgecolor=mcolors.to_rgba('green', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
+            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ra, facecolor=mcolors.to_rgba('black', alpha=0.4), edgecolor=mcolors.to_rgba('green', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
             circAtt.append(ax.add_patch(circ))
-            circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ro, facecolor=mcolors.to_rgba('blue', alpha=0.2), edgecolor=mcolors.to_rgba('blue', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
-            circOri.append(ax.add_artist(circ))
+            # circ = plt.Circle((poss[startIter,i,0],poss[startIter,i,1]), ro, facecolor=mcolors.to_rgba('blue', alpha=0.1), edgecolor=mcolors.to_rgba('blue', alpha=1.0), linestyle = 'dotted', linewidth=1.5, fill=True)
+            # circOri.append(ax.add_artist(circ))
 
     def init():
         pass
@@ -106,15 +110,16 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
             animationTuple = animationTuple + (qv,)
         elif fishObject == "rings":
             for j in range(N):
-                circAll[j].set_edgecolor(cmap(normalizeAngle(orient[j])))
+                circAll[j].set_edgecolor(colorFromAngle(orient[j], alpha=0.5))
                 circAll[j].center = pos[j,0], pos[j,1]
             animationTuple = animationTuple + tuple(circAll)
         
         if showInteractionZones:
             for j in range(N2):
-                circOri[j].center = pos[j,0], pos[j,1]
+                # circOri[j].center = pos[j,0], pos[j,1]
                 circAtt[j].center = pos[j,0], pos[j,1]
-            animationTuple += tuple(circOri + circAtt)
+            # animationTuple += tuple(circOri + circAtt)
+            animationTuple += tuple(circAtt)
 
         return animationTuple
     iterator = tqdm(np.arange(startIter, endIter - startIter, plotEvery), ascii=True)
@@ -146,7 +151,7 @@ params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 # if __name__ == '__main__':
 # for ind, row in df.iterrows():
 for seed in seeds:
-    endIter = 50000
+    endIter = 1000000000
     # seed = int(row['seed'])
     if seed not in seeds:
         continue

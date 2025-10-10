@@ -10,10 +10,10 @@
 NotebookFileLineBreakTest
 NotebookFileLineBreakTest
 NotebookDataPosition[       154,          7]
-NotebookDataLength[     13159,        397]
-NotebookOptionsPosition[     10822,        352]
-NotebookOutlinePosition[     11217,        368]
-CellTagsIndexPosition[     11174,        365]
+NotebookDataLength[     13477,        406]
+NotebookOptionsPosition[     11046,        360]
+NotebookOutlinePosition[     11441,        376]
+CellTagsIndexPosition[     11398,        373]
 WindowFrame->Normal*)
 
 (* Beginning of Notebook Content *)
@@ -348,7 +348,15 @@ Cell[BoxData[
  CellChangeTimes->{{3.967012061518362*^9, 3.9670120731817617`*^9}, 
    3.967012173926943*^9},
  CellLabel->"Out[25]=",ExpressionUUID->"d9e86600-5f17-4254-9fd3-c0d34e5ea694"]
-}, Open  ]]
+}, Open  ]],
+
+Cell[BoxData[
+ RowBox[{"FullSimplify", "[", 
+  RowBox[{"f", "[", 
+   RowBox[{"2", ",", "0"}], "]"}], "]"}]], "Input",
+ CellChangeTimes->{
+  3.9683804580943127`*^9},ExpressionUUID->"3b204174-1776-4e5e-b476-\
+d58dfed2209c"]
 },
 WindowSize->{808, 911},
 WindowMargins->{{4, Automatic}, {Automatic, 4}},
@@ -397,8 +405,9 @@ Cell[9239, 303, 193, 2, 33, "Output",ExpressionUUID->"7d089a6a-4da3-4b2e-a43f-0a
 }, Open  ]],
 Cell[CellGroupData[{
 Cell[9469, 310, 856, 24, 51, "Input",ExpressionUUID->"b5fdfcc0-18e4-447f-b4ca-d9fa21c148c2"],
-Cell[10328, 336, 478, 13, 57, "Output",ExpressionUUID->"d9e86600-5f17-4254-9fd3-c0d34e5ea694"]
-}, Open  ]]
+Cell[10328, 336, 478, 13, 38, "Output",ExpressionUUID->"d9e86600-5f17-4254-9fd3-c0d34e5ea694"]
+}, Open  ]],
+Cell[10821, 352, 221, 6, 29, "Input",ExpressionUUID->"3b204174-1776-4e5e-b476-d58dfed2209c"]
 }
 ]
 *)
