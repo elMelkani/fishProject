@@ -41,7 +41,7 @@ def randomPositions():
     return iPos
 
 N, iterations = 1000, 20000 #use N 4500
-boundaryDynamics = False 
+boundaryDynamics = True 
 if boundaryDynamics:
     Lx = 40*2
     packing = 0.8
@@ -57,13 +57,13 @@ params = {
     "dt": 1.0,
     "v0": 0.1, # 25 should always be smaller than rr/dt
     "sigma": 0.1, #strength of noise
-    "alpha": np.pi*270/180, #field of perception
+    "alpha": np.pi*310/180, #field of perception
     "omega": np.pi*20/180, #max turning speed in radians per unit time
     "Lx": Lx, #
     "Ly": Ly,
     "N": N,
     "iterations": iterations,
-    "alphaParameter": 0.75,
+    "alphaParameter": 0.3,
     "boundaryDynamics": boundaryDynamics,
     "guidePortionFromLast": 9.7, #guide fish if they are less than this value above the most bottom fish
     "seed": 21
