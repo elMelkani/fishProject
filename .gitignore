@@ -24,6 +24,8 @@ sde/saves/*
 sde/annulus/logs/*
 sde/annulus/savesAll/*
 sde/annulus/*.png
+sde/newBC/try*
+sde/newBC/step/*
 
 simulations/saves/*
 simulations/savesRect/*

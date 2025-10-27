@@ -13,6 +13,7 @@ sys.path.append("/Volumes/Home Bartololab3/fishProject")
 
 import init_phycalc
 from fishTools.fileManagement import remoteBool, REPO_PATH, createFolder
+from fishTools.fitting import fitPowerLawNew
 
 def computeFields(params): #computes with new bc
     q, Ly, omega, seed = params
@@ -40,48 +41,70 @@ def computeFields(params): #computes with new bc
     liftBasis = ybasis.derivative_basis(1)
     lift = lambda A, n: d3.Lift(A, liftBasis, n)
 
-    rY = dy(r) + lift(tau1, -1) # First-order reduction
-    nY = dy(n) + lift(tau2, -1)
-    nYY = dy(nY) + lift(tau3, -1)
-    rYY = dy(rY) + lift(tau4, -1)
+    boolPossible = True
 
-    dicty = {**locals(), 'sigma':sigma, 'll': ll, 'v0': v0, 'v1': v1, 'kk': kk, 'dd': dd, 'aa': aa, 'bb': bb} #combine local variables with some of the global ones
-    problem = d3.LBVP([r, n, tau1, tau2, tau3, tau4], namespace = dicty)
+    if not boolPossible:
+        rY = dy(r) + lift(tau1, -1) # First-order reduction
+        nY = dy(n) + lift(tau2, -1)
+        nYY = dy(nY) + lift(tau3, -1)
+        rYY = dy(rY) + lift(tau4, -1)
 
-    problem.add_equation("dt(r) + v0*dx(r) + v0*nY - dd*dx(dx(r)) - dd*rYY= 0") 
-    problem.add_equation("dt(n) + ll*dx(n) + v1*rY - kk*dx(dx(n)) - kk*nYY = noise")
+        dicty = {**locals(), 'sigma':sigma, 'll': ll, 'v0': v0, 'v1': v1, 'kk': kk, 'dd': dd, 'aa': aa, 'bb': bb}
+        problem = d3.LBVP([r, n, tau1, tau2, tau3, tau4], namespace = dicty) #combine local variables with some of the global ones
 
-    problem.add_equation("r(y=-Ly) = 0")
-    problem.add_equation("n(y=-Ly) = 0")
-    problem.add_equation("(v0*q - omega)*(r(y=0) - bb*n(y=0)) - aa*v0*q*n(y=0) = 0")
-    problem.add_equation("dy(r)(y=0) = 0")
+        problem.add_equation("dt(r) + v0*dx(r) + v0*nY - dd*dx(dx(r)) - dd*rYY= 0") 
+        problem.add_equation("dt(n) + ll*dx(n) + v1*rY - kk*dx(dx(n)) - kk*nYY = noise")
+
+        problem.add_equation("r(y=-Ly) = 0")
+        problem.add_equation("n(y=-Ly) = 0")
+        problem.add_equation("(v0*q - omega)*(r(y=0) - bb*n(y=0)) - aa*v0*q*n(y=0) = 0")
+        problem.add_equation("dy(r)(y=0) = 0")
+
+    else:
+        rY = dy(r) # since rY derivative does not bring another b.c. when turned into second order.
+        nY = dy(n) + lift(tau1, -1)
+        nYY = dy(nY) + lift(tau2, -1)
+
+        dicty = {**locals(), 'sigma':sigma, 'll': ll, 'v0': v0, 'v1': v1, 'kk': kk, 'dd': dd, 'aa': aa, 'bb': bb}
+        problem = d3.LBVP([r, n, tau1, tau2], namespace = dicty) #combine local variables with some of the global ones
+
+        problem.add_equation("dt(r) + v0*dx(r) + v0*nY - dd*dx(dx(r)) = 0") 
+        problem.add_equation("dt(n) + ll*dx(n) + v1*rY - kk*dx(dx(n)) - kk*nYY = noise")
+
+        # problem.add_equation("n(y=-Ly) = 0.0001") # to avoid singular matrix
+        problem.add_equation("n(y=-Ly) = 0")
+        problem.add_equation("(v0*q - omega)*(r(y=0) - bb*n(y=0)) - aa*v0*q*n(y=0) = 0")
 
     tStep = 2e-3 # effective time step for noise
-    noise['g'] = sigma*np.sqrt(tStep)*(np.random.randn(Ny)+1j*np.random.randn(Ny))
+    reNoise = sigma*np.sqrt(tStep)*(np.random.randn(Ny))
+    imNoise = sigma*np.sqrt(tStep)*(np.random.randn(Ny))
+    noise['g'] = reNoise + 1j*imNoise
     solver = problem.build_solver()
     solver.solve()
 
     r_g = r.allgather_data('g')
     n_g = n.allgather_data('g')
-
     return y, r_g, n_g
 
-def theoryCalcs():
-    # sqd = np.sqrt(4*v0*v1*beta**2 + (ll-v0)**2)
+def theoryCalcs(q):
 
-    # om1P = (v0+ll+sqd)/2
-    # om1N = (v0+ll-sqd)/2
+    denom = 2*(bb*bb*v1 - v0)
+    renum = -v0*(v0 - 2*aa*bb*v1 - 2*bb*bb*v1 + ll)
+    repart = renum*q/denom
 
-    # gammaPart = 2*beta*gamma*v1*v0/sqd
-    # om2P = (1+beta**2)*((D-K)*sqd - (D+K)*(ll - v0))/(2*sqd) + gammaPart
-    # om2N = (1+beta**2)*((D-K)*sqd + (D+K)*(ll - v0))/(2*sqd) - gammaPart
+    deter = v0*v0 + 4*aa*aa*v0*v1 + 4*aa*bb*v0*v1 - 2*v0*ll - 4*aa*bb*v1*ll + ll*ll
+    sqrt = np.sqrt(deter + 0*1j)
+    imnum = -v0*sqrt
+    impart = imnum*q/denom 
+    impart = impart if np.imag(impart)<0 else -impart
 
-    # qy1 = 2*D*beta*(1+beta**2)/(ll - v0 + sqd) + gamma
-    # qy2 = 2*D*beta*(1+beta**2)/(ll - v0 - sqd) + gamma
-    # return om1P, om1N, om2P, om2N, qy1, qy2
-    pass
+    root = repart + impart
 
-saveFile = False
+    om1BP = ll*q - 1j*kk*q*q
+    om2BP = v0*q - 1j*dd*q*q
+    return om1BP, om2BP, root
+
+saveFile = True
 if remoteBool:
     numRealizations = 80
     nProcesses = min(numRealizations, 20)
@@ -106,45 +129,55 @@ dd = 0.5
 bb = 2
 aa = -0.1
 
-q = 0.03
-omega = 0.5
-
-# om1P, om1N, om2P, om2N, qy1, qy2 = theoryCalcs()
-
 # print(f"penetration depth is {1/(qy1*q*q):.2f} and {1/(qy2*q*q):.2f}")
 # print(f"Frequencies are {om1P*q + 1j*om2P*q*q:.4f} and {om1N*q + 1j*om2N*q*q:.4f}")
 
 boolPowerMode = False
+plotMathematicaMode = True
 if __name__ == "__main__":
 
-    if boolPowerMode:
+    if boolPowerMode: # poewr plot making mode
         makeDispersionPlot = False
         makePowerPlot = True
         loadEnsemble = True
         saveEnsemble = False
         plotEnsemble = False
-    else: # data making mode
+        loadMathematica = False
+    elif not plotMathematicaMode: # data making mode
         makeDispersionPlot = True
         makePowerPlot = False
         loadEnsemble = False
         saveEnsemble = True
         plotEnsemble = True
+        loadMathematica = False
+    else: # mathematica plotting mode
+        makeDispersionPlot = True
+        makePowerPlot = False
+        loadEnsemble = True
+        saveEnsemble = False
+        plotEnsemble = False
+        loadMathematica = True
 
-    newF = 'try'
+    newF = 'tryPossible3'
     folder = os.path.join(REPO_PATH, f"sde/newBC/{newF}/")
     createFolder(folder) #makes folder only if it does not already exist
     createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
     fileName = ""
 
-    qs = np.array([0.001])
-    omValues = 50
+    qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.05])
+    # qs = np.array([0.01])
+    omValues = 130
 
     powerMeans = np.zeros(len(qs))
     powerStds = np.zeros(len(qs))
     for qIndex, q in enumerate(qs):
 
-        # omegas = np.linspace(np.min([om1P*q, om1N*q]), 1.3*np.max([om1P*q, om1N*q]), omValues)
-        omegas = np.array([0.01])
+        om1BP, om2BP, omRoot = theoryCalcs(q)
+        print(f"Penetration depth is {-1/(np.imag(omRoot)):.2f} for q={q:.4f}")
+        omArr = [np.real(om1BP), np.real(om2BP)]
+
+        omegas = np.linspace(0.5*np.min(omArr), 1.6*np.max(omArr), omValues)
+        # omegas = np.array([0.01])
         if len(omegas) == 1:
             dOmega = 0
         else:
@@ -154,9 +187,7 @@ if __name__ == "__main__":
             ax.set_title(rf"Spectral density plot: $q={q:.4f}$")
             ax.set_xlabel(r"$\omega$")
             ax.set_ylabel(r"$\langle |h(q,\omega)|^2 \rangle$")
-            # ax.axvline(x = om1P*q, color = 'black', linestyle=':')
-            # ax.axvline(x = om1N*q, color = 'black', linestyle=':')
-        for Ly in [5000]:
+        for Ly in [100000]:
             params = (q, Ly)
             means = np.zeros(len(omegas))
             for omIndex, omega in tqdm(enumerate(omegas), total=len(omegas)):
@@ -165,7 +196,7 @@ if __name__ == "__main__":
                 ensembleName = rf'{folder}ensemble/{bigName}.pkl'
                 if plotEnsemble:
                     figEnsemble, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout = True)
-                    labels = [r'$\delta \rho$', r'$\delta v_r$', 'a']
+                    labels = [r'$\delta \rho$', r'$\delta n$', 'a']
                     labelType = ['Re', 'Im']
                 if loadEnsemble:
                     try:
@@ -183,7 +214,7 @@ if __name__ == "__main__":
                     with Pool(processes = nProcesses) as pool:
                         results = pool.map(computeFields, paramArray) # Map the function to the array elements
                     yCoords, r_gs, n_gs = zip(*results)
-                    # yCoord = yCoords[0]
+                    yCoord = yCoords[0]
                     fieldList = [r_gs, n_gs]
                     nTop = np.array([ng[-1] for ng in n_gs])
                     h_Ensemble = -1j*v0*nTop/(q*v0 - omega)
@@ -203,16 +234,15 @@ if __name__ == "__main__":
                                 axis.plot(h_Ensemble.imag)
                                 axis.plot(np.abs(h_Ensemble)**2)
                                 axis.axhline(y = correlationValue, color='black', linestyle='--')
+                                axis.set_ylabel(r'Re@h, Im@h, <hh>')
                                 continue
                             field = fieldList[col]
-                            # print(yCoords.dtype)
-                            print(yCoords)
                             for i, f in enumerate(field):
                                 if row == 1:
-                                    axis.plot(yCoords[0], f.imag, label=f's{i+1}', alpha = 0.3)
+                                    axis.plot(yCoord, f.imag, label=f's{i+1}', alpha = 0.3)
                                 elif row == 0:
-                                    axis.plot(yCoords[0], f.real, label=f's{i+1}', alpha = 0.3)
-                            axis.set_xlabel('r')
+                                    axis.plot(yCoord, f.real, label=f's{i+1}', alpha = 0.3)
+                            axis.set_xlabel('y')
                             axis.set_ylabel(f'{labelType[row]} {labels[col]} ($q = ${q:.4f}, $\\omega =$ {omega:.4f})')
                             # ax.legend()
                     if saveFile:
@@ -222,8 +252,19 @@ if __name__ == "__main__":
                         print(f"Showing ensemble fields for q={q:.3f} and omega={omega:.3f}")
                         plt.show()
             if makeDispersionPlot:
-                line1, = ax.plot(omegas, means, 'o-', label=rf"rOut")
-                # ax.axvline(x = om1P*q, color = line1.get_color(), linestyle='--')
+                line1, = ax.plot(omegas, means, 'o-')
+                # ax.axvline(x = om1BP, color = line1.get_color(), linestyle='--')
+                ax.axvline(x = np.real(om1BP), color = 'blue', linestyle=':', label='bulk mode 1')
+                ax.axvline(x = np.real(om2BP), color = 'blue', linestyle=':', label='bulk mode 2')
+                ax.axvline(x = np.real(omRoot), color = 'red', linestyle='--', label='boundary mode (linear)')
+                if loadMathematica:
+                    try:
+                        data = np.loadtxt(f"{REPO_PATH}/sde/newBC/mathematicaData/data_{q:.3f}.csv", delimiter=",")
+                        x_math, y_math = data[:, 0], data[:, 1]
+                        factor = 0.002
+                        ax.plot(x_math, factor*y_math, label='Mathematica prediction', linestyle=':')
+                    except FileNotFoundError:
+                        print(f"Mathematica data file not found for q={q:.4f}. Skipping comparison.")
         if makeDispersionPlot:
             if not saveFile:
                 fig.show()
@@ -231,9 +272,27 @@ if __name__ == "__main__":
                 print(f"Saving dispersion plot for q={q:.4f}")
                 ax.legend()
                 ax.set_yscale('log')
-                fig.savefig(f'{folder}dispersionPlot{bigName}.png')
+                fig.savefig(f'{folder}dispersionPlot{bigName}.png', dpi=350)
                 plt.close(fig)
+    if makePowerPlot:
+        fig, ax = plt.subplots(tight_layout=True, figsize=(8.0, 4.5))
+        ax.set_title(r"Power spectrum")
+        ax.set_xlabel(r"$q$")
+        ax.set_ylabel(r"$ \int d \omega \, \langle |h(q,\omega)|^2 \rangle$")
+        ax.plot(qs, powerMeans, 'o-', label='Power spectrum')
 
+        # coef, pow = fitPowerLawLinear(qs, powerMeans, power = None, fixedPower = False, coefPositive = True)
+        qs = qs[1:]
+        powerMeans = powerMeans[1:]
+        result, _ = fitPowerLawNew(qs, powerMeans, params = [1, -4], func = 'positiveCoefPowerLaw', diffBy = 'log')
+        coef, pow = result
+        ax.plot(qs, coef*qs**(pow), ':', label=f'Fit: {coef:.2e} $q^{{{pow:.2f}}}$', color='orange')
+
+        ax.legend()
+        ax.set_xscale('log')
+        ax.set_yscale('log')
+        plt.savefig(rf'{folder}{fileName}_power.png', dpi=350)
+        plt.close(fig)
 
 
 # h = rg[-1]/S
