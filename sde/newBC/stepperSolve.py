@@ -82,10 +82,10 @@ def getLUDecomp(omega):
     # A[0, :] = 0
     # A[0, 0] = 1
 
-    # r(0) - combination with n(0)
-    A[-1, :Ny] = 0
-    A[-1, -1] = (v0*q - omega) - aa*v0*q
-    A[-1, Ny-1] = -(v0*q - omega)*bb
+    # (v0​q−ω)r(0)−[(v0​q−ω)b+av0​q]n(0)=0.
+    A[-1, :] = 0
+    A[-1, Ny-1] = (v0*q - omega)
+    A[-1, -1]   = -((v0*q - omega)*bb + aa*v0*q)
 
     # lu, piv = lu_factor(A)
     # return lu, piv
@@ -94,17 +94,12 @@ def getLUDecomp(omega):
     lu = splu(A_sparse)       # sparse LU factorization
     return lu
 
-
-Ny = 2048
-Ly = 750000.0
-y = np.linspace(-Ly, 0, Ny)
-dy = y[1] - y[0]
-D, D2 = getDerivatives()
+Ny = 4096
 
 nRealizations = 100
 
 # Simulation parameters
-sigma = 0.0001
+sigma = 0.01
 v0 = 1.0
 ll = 0.8 #lambda_1
 v1 = 1.1
@@ -114,21 +109,28 @@ dd = 0.5
 bb = 2
 aa = -0.1
 
-newF = 'step'
+newF = 'stepTest2'
 folder = os.path.join(REPO_PATH, f"sde/newBC/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
 fileName = ""
 
-omValues = 60
+omValues = 100
 
-qs = np.array([0.001])
+qs = np.array([0.01])
 powerMeans = np.zeros(len(qs))
 powerStds = np.zeros(len(qs))
 
 for qIndex, q in enumerate(qs):
     om1BP, om2BP, omRoot = theoryCalcs(q)
-    print(f"Penetration depth is {-1/(np.imag(omRoot)):.2f} for q={q:.4f}")
+    qyIm = np.imag(omRoot)*bb/v0
+    penDepth = -1/qyIm
+    print(f"Penetration depth is {penDepth:.2f} for q={q:.4f}")
+
+    Ly = int(150*penDepth)
+    y = np.linspace(-Ly, 0, Ny)
+    dy = y[1] - y[0]
+    D, D2 = getDerivatives()
     omArr = [np.real(om1BP), np.real(om2BP)]
 
     omegas = np.linspace(0.7*np.min(omArr), 1.3*np.max(omArr), omValues)
@@ -156,6 +158,7 @@ for qIndex, q in enumerate(qs):
 
             b = np.zeros(2*Ny, dtype=complex)
             b[Ny:] = sigma*(fRe + 1j*fIm)
+            b[-1] = 0
 
             # sol = lu_solve((lu, piv), b)
             sol = lu.solve(b)
