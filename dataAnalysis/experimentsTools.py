@@ -1,8 +1,12 @@
 from itertools import product
 import numpy as np
+import os
 from scipy.interpolate import RegularGridInterpolator
+from shapely.geometry import Polygon
 
 from fishTools.handler import VideoHandler
+from fishTools.fileManagement import createFolder
+from simulations.analysisClass import shapeAnalysis
 
 def getEvent(df, categoryDict = None, row = None, multiple = False):
     if row is not None:

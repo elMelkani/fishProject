@@ -13,7 +13,29 @@ sys.path.append("/Volumes/Home Bartololab3/fishProject")
 
 import init_phycalc
 from fishTools.fileManagement import remoteBool, REPO_PATH, createFolder
-from fishTools.fitting import fitPowerLawNew
+from fishTools.fitting import fitPowerLawNew, getFit
+
+def getFT(x_math, y_math): #computes inverse fourier transform from mathematica data
+
+    omegas = np.asarray(x_math)
+    S_samples = np.asarray(y_math)
+    domega = omegas[1] - omegas[0]
+    m = len(omegas)
+
+    N = 6*2**int(np.ceil(np.log2(max(2*m, 256)))) # choose FFT length (>= m). increase if you want longer time-window
+    dt = 2*np.pi / (N * domega) # time spacing consistent with angular-frequency sampling
+    omega_bins = 2*np.pi * np.fft.fftfreq(N, d=dt) # FFT frequency bins in FFT ordering (rad/s)
+
+    S_bins = np.zeros(N, dtype=complex) # interpolate your provided samples onto the FFT bins.
+    mask = (omega_bins >= omegas.min()) & (omega_bins <= omegas.max())
+    if mask.sum() > 0:
+        S_bins[mask] = np.interp(omega_bins[mask], omegas, S_samples.real) \
+                    + 1j*np.interp(omega_bins[mask], omegas, S_samples.imag)
+
+    # inverse FFT (angular-frequency -> time scaling)
+    R_t = np.fft.ifft(S_bins) * (N * domega) / (2*np.pi)
+    t = np.arange(N) * dt   # starts at 0
+    return t, R_t
 
 def computeFields(params): #computes with new bc
     q, Ly, omega, seed = params
@@ -27,12 +49,16 @@ def computeFields(params): #computes with new bc
     noise = dist.Field(name='noise', bases = ybasis)
     r = dist.Field(name='r', bases=ybasis)
     n = dist.Field(name='n', bases=ybasis)
-    f = dist.Field(name='f', bases=ybasis)
+    fRe = dist.Field(name='fRe', bases=ybasis)
+    fIm = dist.Field(name='fIm', bases=ybasis)
 
     tau1 = dist.Field(name='tau1')
     tau2 = dist.Field(name='tau2')
     tau3 = dist.Field(name='tau3')
     tau4 = dist.Field(name='tau4')
+
+    fRe.fill_random('g', seed=seed)
+    fIm.fill_random('g', seed=seed+1)
 
     dx = lambda A: 1j*q*A
     dt = lambda A: -1j*omega*A
@@ -53,7 +79,7 @@ def computeFields(params): #computes with new bc
         problem = d3.LBVP([r, n, tau1, tau2, tau3, tau4], namespace = dicty) #combine local variables with some of the global ones
 
         problem.add_equation("dt(r) + v0*dx(r) + v0*nY - dd*dx(dx(r)) - dd*rYY= 0") 
-        problem.add_equation("dt(n) + ll*dx(n) + v1*rY - kk*dx(dx(n)) - kk*nYY = noise")
+        problem.add_equation("dt(n) + ll*dx(n) + v1*rY - kk*dx(dx(n)) - kk*nYY = sigma*fRe + 1j*sigma*fIm")
 
         problem.add_equation("r(y=-Ly) = 0")
         problem.add_equation("n(y=-Ly) = 0")
@@ -69,16 +95,12 @@ def computeFields(params): #computes with new bc
         problem = d3.LBVP([r, n, tau1, tau2], namespace = dicty) #combine local variables with some of the global ones
 
         problem.add_equation("dt(r) + v0*dx(r) + v0*nY - dd*dx(dx(r)) = 0") 
-        problem.add_equation("dt(n) + ll*dx(n) + v1*rY - kk*dx(dx(n)) - kk*nYY = noise")
+        problem.add_equation("dt(n) + ll*dx(n) + v1*rY - kk*dx(dx(n)) - kk*nYY = sigma*fRe + 1j*sigma*fIm")
 
         # problem.add_equation("n(y=-Ly) = 0.0001") # to avoid singular matrix
         problem.add_equation("n(y=-Ly) = 0")
         problem.add_equation("(v0*q - omega)*(r(y=0) - bb*n(y=0)) - aa*v0*q*n(y=0) = 0")
 
-    tStep = 2e-3 # effective time step for noise
-    reNoise = sigma*np.sqrt(tStep)*(np.random.randn(Ny))
-    imNoise = sigma*np.sqrt(tStep)*(np.random.randn(Ny))
-    noise['g'] = reNoise + 1j*imNoise
     solver = problem.build_solver()
     solver.solve()
 
@@ -104,6 +126,32 @@ def theoryCalcs(q):
     om2BP = v0*q - 1j*dd*q*q
     return om1BP, om2BP, root
 
+def plotEnsembleFunc(fieldList, h_Ensemble, correlationValue, yCoord, q, omega):
+    figEnsemble, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout = True)
+    labels = [r'$\delta \rho$', r'$\delta n$']
+    labelType = ['Re', 'Im']
+    for row, temp in enumerate(axes):
+        for col, axis in enumerate(temp):
+            if col == 2:
+                if row == 1:
+                    continue
+                axis.plot(h_Ensemble.real, label='Re@h')
+                axis.plot(h_Ensemble.imag, label='Im@h')
+                axis.plot(np.abs(h_Ensemble), label='Sqrt@<hh>')
+                axis.axhline(y = np.sqrt(correlationValue), color='black', linestyle='--')
+                axis.set_ylabel(r'Statistics of $h$')
+                axis.legend()
+                continue
+            field = fieldList[col]
+            for i, f in enumerate(field):
+                if row == 1:
+                    axis.plot(yCoord, f.imag, label=f's{i+1}', alpha = 0.3)
+                elif row == 0:
+                    axis.plot(yCoord, f.real, label=f's{i+1}', alpha = 0.3)
+            axis.set_xlabel('y')
+            axis.set_ylabel(f'{labelType[row]} {labels[col]} ($q = ${q:.4f}, $\\omega =$ {omega:.4f})')
+    return figEnsemble, axes
+
 saveFile = True
 if remoteBool:
     numRealizations = 80
@@ -115,11 +163,11 @@ else: #mac
 
 # Dedalus settings
 dtype = np.complex128
-Ny = 2048
+Ny = 2048*2
 dealias = 1 #Since this is a linear problem
 
 #Simulation parameters
-sigma = 0.1
+sigma = 0.01
 v0 = 1.0
 ll = 0.8 #lambda_1
 v1 = 1.1
@@ -129,75 +177,89 @@ dd = 0.5
 bb = 2
 aa = -0.1
 
-# print(f"penetration depth is {1/(qy1*q*q):.2f} and {1/(qy2*q*q):.2f}")
-# print(f"Frequencies are {om1P*q + 1j*om2P*q*q:.4f} and {om1N*q + 1j*om2N*q*q:.4f}")
+runMode = 'mathematicaDispersion' # 'dataMaking' , 'powerPlotMaking', 'mathematicaDispersion', 'timeCorrelations'
 
-boolPowerMode = False
-plotMathematicaMode = True
 if __name__ == "__main__":
 
-    if boolPowerMode: # poewr plot making mode
-        makeDispersionPlot = False
+    # set everything to false initially
+    makeDispersionPlot = False
+    makePowerPlot = False
+    loadEnsemble = False
+    saveEnsemble = False
+    plotEnsemble = False
+    loadMathematica = False
+    plotCorrelations = False
+
+    if runMode == 'powerPlotMaking': # power plot making mode
         makePowerPlot = True
         loadEnsemble = True
-        saveEnsemble = False
-        plotEnsemble = False
-        loadMathematica = False
-    elif not plotMathematicaMode: # data making mode
+    elif runMode == 'dataMaking': # data making mode
         makeDispersionPlot = True
-        makePowerPlot = False
-        loadEnsemble = False
         saveEnsemble = True
         plotEnsemble = True
-        loadMathematica = False
-    else: # mathematica plotting mode
+    elif runMode == 'mathematicaDispersion': # mathematica plotting mode
         makeDispersionPlot = True
-        makePowerPlot = False
         loadEnsemble = True
-        saveEnsemble = False
-        plotEnsemble = False
         loadMathematica = True
+    elif runMode == 'timeCorrelations': # time correlations mode
+        loadMathematica = True
+        loadEnsemble = True
+        plotCorrelations = True
 
-    newF = 'tryPossible3'
+    newF = 'step2'
     folder = os.path.join(REPO_PATH, f"sde/newBC/{newF}/")
     createFolder(folder) #makes folder only if it does not already exist
     createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
     fileName = ""
 
     qs = np.array([0.001, 0.002, 0.005, 0.01, 0.02, 0.05])
-    # qs = np.array([0.01])
-    omValues = 130
+    qs = np.array([0.001, 0.002, 0.01])
+    omValues = 120
 
     powerMeans = np.zeros(len(qs))
     powerStds = np.zeros(len(qs))
+
+    if plotCorrelations:
+        fitsArray = []
+        fitsArrayMath = []
+        figCorr, axsCorr = plt.subplots(3, 2, figsize=(12, 8), constrained_layout=True)
+
     for qIndex, q in enumerate(qs):
 
         om1BP, om2BP, omRoot = theoryCalcs(q)
-        print(f"Penetration depth is {-1/(np.imag(omRoot)):.2f} for q={q:.4f}")
+        penDepth = -1/(np.imag(omRoot))
+        print(f"Penetration depth is {penDepth:.2f} for q={q:.4f}")
         omArr = [np.real(om1BP), np.real(om2BP)]
 
-        omegas = np.linspace(0.5*np.min(omArr), 1.6*np.max(omArr), omValues)
+        omegas = np.linspace(0.7*np.min(omArr), 1.3*np.max(omArr), omValues) #0.85 to 1.2
         # omegas = np.array([0.01])
         if len(omegas) == 1:
             dOmega = 0
         else:
             dOmega = omegas[1] - omegas[0]
+        if loadMathematica:
+            try:
+                data = np.loadtxt(f"{REPO_PATH}/sde/newBC/mathematicaData/data_{q:.3f}.csv", delimiter=",")
+                x_math, y_math = data[:, 0], data[:, 1]
+            except FileNotFoundError:
+                print(f"Mathematica data file not found for q={q:.4f}. Skipping comparison.")
+                continue
+            
         if makeDispersionPlot:
             fig, ax = plt.subplots(constrained_layout = True, figsize = (8.0, 4.5))
             ax.set_title(rf"Spectral density plot: $q={q:.4f}$")
             ax.set_xlabel(r"$\omega$")
             ax.set_ylabel(r"$\langle |h(q,\omega)|^2 \rangle$")
-        for Ly in [100000]:
+        for depthFactor in [50]: #[10, 50, 100]:
+            Ly = depthFactor*penDepth
+            Ly = int(Ly)
             params = (q, Ly)
             means = np.zeros(len(omegas))
+            stds = np.zeros(len(omegas))
             for omIndex, omega in tqdm(enumerate(omegas), total=len(omegas)):
                 actuallyCompute = False
                 bigName = rf'{fileName}_q={q:.4f}_om={omega:.5f}_Ly={Ly}'
-                ensembleName = rf'{folder}ensemble/{bigName}.pkl'
-                if plotEnsemble:
-                    figEnsemble, axes = plt.subplots(2, 3, figsize = (15, 10), constrained_layout = True)
-                    labels = [r'$\delta \rho$', r'$\delta n$', 'a']
-                    labelType = ['Re', 'Im']
+                ensembleName = rf'{folder}ensemble/{bigName}.pkl' 
                 if loadEnsemble:
                     try:
                         with open(ensembleName, "rb") as f:
@@ -221,30 +283,12 @@ if __name__ == "__main__":
                     if saveEnsemble:
                         pickle.dump(h_Ensemble, open(ensembleName,'wb'), protocol=4)
                 correlationValue = np.mean(np.abs(h_Ensemble)**2, axis=0) # this is the physical quantity, averaged over the ensemble
-                # correlationStd = np.std(np.abs(h_Ensemble)**2, axis=0) # this is the standard deviation; not sure what it means physically
+                correlationStd = np.std(np.abs(h_Ensemble)**2, axis=0) # this is the standard deviation; gives an idea of convergence
                 powerMeans[qIndex] += dOmega*correlationValue # integrating to get the power spectrum
                 means[omIndex] = correlationValue
+                stds[omIndex] = correlationStd
                 if plotEnsemble:
-                    for row, temp in enumerate(axes):
-                        for col, axis in enumerate(temp):
-                            if col == 2:
-                                if row == 1:
-                                    continue
-                                axis.plot(h_Ensemble.real)
-                                axis.plot(h_Ensemble.imag)
-                                axis.plot(np.abs(h_Ensemble)**2)
-                                axis.axhline(y = correlationValue, color='black', linestyle='--')
-                                axis.set_ylabel(r'Re@h, Im@h, <hh>')
-                                continue
-                            field = fieldList[col]
-                            for i, f in enumerate(field):
-                                if row == 1:
-                                    axis.plot(yCoord, f.imag, label=f's{i+1}', alpha = 0.3)
-                                elif row == 0:
-                                    axis.plot(yCoord, f.real, label=f's{i+1}', alpha = 0.3)
-                            axis.set_xlabel('y')
-                            axis.set_ylabel(f'{labelType[row]} {labels[col]} ($q = ${q:.4f}, $\\omega =$ {omega:.4f})')
-                            # ax.legend()
+                    figEnsemble, axes = plotEnsembleFunc(fieldList, h_Ensemble, correlationValue, yCoord, q, omega)
                     if saveFile:
                         figEnsemble.savefig(f'{folder}ensembleFields{bigName}.png')
                         plt.close(figEnsemble)
@@ -252,28 +296,85 @@ if __name__ == "__main__":
                         print(f"Showing ensemble fields for q={q:.3f} and omega={omega:.3f}")
                         plt.show()
             if makeDispersionPlot:
-                line1, = ax.plot(omegas, means, 'o-')
-                # ax.axvline(x = om1BP, color = line1.get_color(), linestyle='--')
-                ax.axvline(x = np.real(om1BP), color = 'blue', linestyle=':', label='bulk mode 1')
-                ax.axvline(x = np.real(om2BP), color = 'blue', linestyle=':', label='bulk mode 2')
-                ax.axvline(x = np.real(omRoot), color = 'red', linestyle='--', label='boundary mode (linear)')
-                if loadMathematica:
-                    try:
-                        data = np.loadtxt(f"{REPO_PATH}/sde/newBC/mathematicaData/data_{q:.3f}.csv", delimiter=",")
-                        x_math, y_math = data[:, 0], data[:, 1]
-                        factor = 0.002
-                        ax.plot(x_math, factor*y_math, label='Mathematica prediction', linestyle=':')
-                    except FileNotFoundError:
-                        print(f"Mathematica data file not found for q={q:.4f}. Skipping comparison.")
+                line1, = ax.plot(omegas, means, 'o-', label=f'd.f.={depthFactor}')
+                ax.fill_between(omegas, means - stds/numRealizations, means + stds/numRealizations, color=line1.get_color(), alpha=0.3)
         if makeDispersionPlot:
+            if loadMathematica:
+                try:
+                    factor = 0.01
+                    ax.plot(x_math, factor*y_math, label='Mathematica prediction', linestyle=':')
+                except FileNotFoundError:
+                    print(f"Mathematica data file not found for q={q:.4f}. Skipping comparison.")
+            ax.axvline(x = np.real(om1BP), color = 'blue', linestyle=':', label='bulk mode 1')
+            ax.axvline(x = np.real(om2BP), color = 'blue', linestyle=':', label='bulk mode 2')
+            ax.axvline(x = np.real(omRoot), color = 'red', linestyle='--', label='boundary mode (linear)')
+            ax.legend()
             if not saveFile:
                 fig.show()
             else:
                 print(f"Saving dispersion plot for q={q:.4f}")
-                ax.legend()
+                ax.set_xlim([omegas[0], omegas[-1]])
+                fig.savefig(f'{folder}dispersionPlotLinear{bigName}.png', dpi=350)
                 ax.set_yscale('log')
                 fig.savefig(f'{folder}dispersionPlot{bigName}.png', dpi=350)
                 plt.close(fig)
+        if runMode == 'timeCorrelations':
+            ax = axsCorr.flatten()[qIndex]
+            t, R_t = getFT(x_math, y_math)
+            R_t = R_t/R_t[0]
+
+            start = 0
+            end = 100
+            (complexExpFit, errorsFit, fittedTime, fittingFunctionValues, eqn) = getFit(t[start:end], R_t[start:end], whichZero=4, pointsToKeep=5000, initParams = [np.real(omRoot), -np.imag(omRoot)], mode = 'normalizedSingleExp')
+            fitsArrayMath.append(complexExpFit)
+            
+            ax.plot(t[start:end], R_t.real[start:end], label='M.Re')
+            ax.plot(t[start:end], R_t.imag[start:end], label='M.Im')
+            ax.plot(t[start:end], fittingFunctionValues.real[start:end], 'g:', label='M.Re fit')
+            ax.plot(t[start:end], fittingFunctionValues.imag[start:end], 'r:', label='M.Im fit')
+
+            t, R_t = getFT(omegas, means)
+            R_t = R_t/R_t[0]
+            start = 0
+            end = 100
+            (complexExpFit, errorsFit, fittedTime, fittingFunctionValues, eqn) = getFit(t[start:end], R_t[start:end], whichZero=4, pointsToKeep=5000, initParams = [np.real(omRoot), -np.imag(omRoot)], mode = 'normalizedSingleExp')
+            fitsArray.append(complexExpFit)
+            
+            ax.plot(t[start:end], R_t.real[start:end], label='Re')
+            ax.plot(t[start:end], R_t.imag[start:end], label='Im')
+            ax.plot(t[start:end], fittingFunctionValues.real[start:end], 'g:', label='Re fit')
+            ax.plot(t[start:end], fittingFunctionValues.imag[start:end], 'r:', label='Im fit')
+
+            ax.legend()
+            ax.set_title(f'q={q:.4f}')
+
+    if runMode == 'timeCorrelations':
+        figCorr.savefig(rf'{folder}{fileName}_corr.png', dpi=350)
+        plt.close(figCorr)
+
+        fitsArray = np.array(fitsArray)
+        fitsArrayMath = np.array(fitsArrayMath)
+        fig, axs = plt.subplots(1, 2, figsize=(12, 8), constrained_layout=True)
+        om1BP, om2BP, omRoot = theoryCalcs(1)
+        axs[0].scatter(qs, fitsArray[:,0], label='dedalus')
+        axs[0].scatter(qs, fitsArrayMath[:,0], label='Mathematica')
+
+        axs[0].plot(qs, qs*np.real(om1BP), color = 'blue', linestyle=':', label='bulk mode 1')
+        axs[0].plot(qs, qs*np.real(om2BP), color = 'blue', linestyle=':', label='bulk mode 2')
+        axs[0].plot(qs, qs*np.real(omRoot), color = 'red', linestyle='--', label='boundary mode (linear)')
+        axs[1].scatter(qs, fitsArray[:,1], label='dedalus')
+        axs[1].scatter(qs, fitsArrayMath[:,1], label='Mathematica')
+        axs[1].plot(qs, -qs*np.imag(omRoot), color = 'red', linestyle='--', label='boundary mode (linear)')
+        axs[1].plot(qs, qs*qs*dd, color = 'blue', linestyle=':', label='bulk mode 1')
+
+        for ax in axs:
+            ax.set_xlabel('q')
+            ax.set_xscale('log')
+            ax.set_yscale('log')
+            ax.legend()
+        fig.savefig(rf'{folder}{fileName}_params.png', dpi=350)
+        plt.close(fig)
+
     if makePowerPlot:
         fig, ax = plt.subplots(tight_layout=True, figsize=(8.0, 4.5))
         ax.set_title(r"Power spectrum")
@@ -282,8 +383,8 @@ if __name__ == "__main__":
         ax.plot(qs, powerMeans, 'o-', label='Power spectrum')
 
         # coef, pow = fitPowerLawLinear(qs, powerMeans, power = None, fixedPower = False, coefPositive = True)
-        qs = qs[1:]
-        powerMeans = powerMeans[1:]
+        qs = qs[1:-2]
+        powerMeans = powerMeans[1:-2]
         result, _ = fitPowerLawNew(qs, powerMeans, params = [1, -4], func = 'positiveCoefPowerLaw', diffBy = 'log')
         coef, pow = result
         ax.plot(qs, coef*qs**(pow), ':', label=f'Fit: {coef:.2e} $q^{{{pow:.2f}}}$', color='orange')

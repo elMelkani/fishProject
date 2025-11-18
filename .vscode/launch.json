@@ -1,16 +1,14 @@
 {
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "name": "Python: Current File",
-            "type": "python",
-            "request": "launch",
-            "program": "${file}",
-            "cwd": "${workspaceFolder}",
-            "env": {
-	       "PYTHONPATH": "/Volumes/Home Bartololab3/fishProject"
-            },
-	    "console": "integratedTerminal"
-        }
-    ]
+"version": "0.2.0",
+"configurations": [{
+    "name": "Python: Current File",
+    "type": "python",
+    "request": "launch",
+    "program": "${file}",
+    "cwd": "${workspaceFolder}",
+    "env": {
+	    "PYTHONPATH": "/Volumes/Home Bartololab3/fishProject"
+        },
+	"console": "externalTerminal" // Use "integratedTerminal" for VS Code's terminal
+    }]
 }

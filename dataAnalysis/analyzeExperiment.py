@@ -53,35 +53,6 @@ def deleteAnalysisFolder(eventX):
         print(f"Skipped analysis folder {whereToSave} due to error: {e}")
     # shutil.rmtree(whereToSave)
 
-def getShapeObject(eventX, gsd, isClockwise):
-    print(eventX.path_to_save)
-    folder = str(eventX.path_to_save) + "/"
-    try:
-        contourPoints = np.load(f'{folder}{whichContour}.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
-        whereToSave = os.path.join(folder, f"anal_{whichContour}/")
-        # if whichContour == 'raw':
-        #     contourPoints = np.load(f'{folder}raw_contours_for_raw.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
-        #     whereToSave = os.path.join(folder, "dataAnalysisRaw/")
-        # elif whichContour == 'backgrounded':
-        #     contourPoints = np.load(f'{folder}raw_contours_for_backgrounded.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
-        #     whereToSave = os.path.join(folder, "dataAnalysisBackground/")
-        # elif whichContour == 'Contours_for_hamptons':
-        #     contourPoints = np.load(f'{folder}Contours_for_hamptons.npy', allow_pickle=True) #shape is (nFrames, nPoints, 2)
-        #     whereToSave = os.path.join(folder, "../extra/")
-    except FileNotFoundError:
-        print("No contours found")
-        return None, None
-    createFolder(whereToSave)
-    # contourPoints = contourPoints[:, ::-1, :] #reverse the order of points to make it counter-clockwise
-    shapes = []
-    for contour in contourPoints:
-        shapes.append(Polygon(contour))
-    shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60)
-    shapeObject.GSD = gsd # gsd = 0.01m per pixel
-    shapeObject.isClockwise = isClockwise # True means clockwise, False means counter-clockwise
-    shapeObject.characteristicString = f" [$\\langle r_0 \\rangle = {shapeObject.meanRadius * shapeObject.GSD:.2f}$ m, $T = {int(shapeObject.tSequence[-1])}$ s]"
-    shapeObject.flockSpeed = 0.25# 0.25 m/s
-    return shapeObject, whereToSave
 
 def doAllAnalysis(shapeObject, whereToSave):
     if shapeObject is None:
@@ -158,12 +129,17 @@ for ind, row in df.iterrows():
         continue
     eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
     # eventX = VideoHandler(year = particular['Year'], month = particular['Month'], day = particular['Day'], number = particular['Number'], version = particular['Version'], N = 10)
-    gsd = row['GSD'] # gsd = 0.01m per pixel
     rotationIndicator = row['CounterClockwise']
     isClockwise = not(rotationIndicator == 1) # 1 means counter-clockwise, 0 means clockwise
     # deleteAnalysisFolder(eventX)
     # print(eventX)
-    shapeObject, whereToSave = getShapeObject(eventX, gsd, isClockwise)
+    shapeObject, whereToSave = eventX.getShapeObject(whichContour)
+    if shapeObject is None:
+        continue
+    shapeObject.GSD = row['GSD'] # gsd = 0.01m per pixel
+    shapeObject.isClockwise = isClockwise # True means clockwise, False means counter-clockwise
+    shapeObject.characteristicString = f" [$\\langle r_0 \\rangle = {shapeObject.meanRadius * shapeObject.GSD:.2f}$ m, $T = {int(shapeObject.tSequence[-1])}$ s]"
+    shapeObject.flockSpeed = 0.25# 0.25 m/s
     done = doAllAnalysis(shapeObject, whereToSave)
     if done == 1:
         doFit(shapeObject, whereToSave, mode)

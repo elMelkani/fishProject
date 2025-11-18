@@ -4,9 +4,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
 import plotly.graph_objects as go
+from shapely.geometry import Point
 # from tqdm import tqdm
 
-# import fishTools.init_phycalc
 import init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation, normalizedDispersionWelch, dispersionCalculationWelch
 from fishTools.fitting import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear, fitDispersion, normalizedLorentzianGeneral, eqnNormalizedLorentzianGeneral, normalizedLorentzian, eqnNormalizedLorentzian
@@ -19,6 +19,18 @@ plt.ioff() #turn off interactive mode
 figSize = (9, 5.5)
 figSize2 = (10.5, 6.0) #for plots with 3 columns
 figSizeThreePanel = (18,6) # for plots with 3 columns
+
+def polygonCentroid(contour):
+    # see https://en.wikipedia.org/wiki/Centroid # of a polygon
+    X = contour[:, 0]
+    Y = contour[:, 1]
+    X1 = np.roll(X, -1)
+    Y1 = np.roll(Y, -1)
+    cross = X * Y1 - X1 * Y
+    A = 0.5 * np.sum(cross)  # shoelace
+    Cx = np.sum((X + X1) * cross) / (6 * A)
+    Cy = np.sum((Y + Y1) * cross) / (6 * A)
+    return Point(Cx, Cy)
 
 def cartesian2polar(contour, checkClockwise = False):
     # turns out correcting the order is not important. So we keep checkClockwise as False.
@@ -36,13 +48,14 @@ class shapeAnalysis:
     def __init__(self, shapes = None, correlationData = None, analysisDictionary = None, dt = 1):
         
         self.dt = dt # time step: 1 for simulation, 1/60 for video
+
         # Initialize everything else to default values
         self.GSD = None # scaling factor in m/pixel
         self.isClockwise = True # True means clockwise, False means counter-clockwise
         self.characteristicString = None # string to be used in plots
 
         self.shapes = None
-        self.iterations = None
+        self.iterations = None # length of time sequence
         self.tSequence = None
 
         self.rRaw = None
@@ -84,15 +97,19 @@ class shapeAnalysis:
             self.fitParamsPowerLawCoefs = analysisDictionary["fitParamsPowerLawCoefs"]
             self.fitParamsPowers = analysisDictionary["fitParamsPowers"]
 
+            self.otherDetails = analysisDictionary.get("otherDetails", None)
+
             self.iterations = len(self.tSequence)
             self.dt = self.tSequence[1] - self.tSequence[0]
-            return
+            print(f"Shape analysis object created with {self.iterations} time points.")
+        
         if shapes is not None and correlationData is None and analysisDictionary is None: #build from shapes
             self.shapes = shapes
             self.iterations = len(shapes)
             self.tSequence = np.linspace(0, self.iterations*dt, self.iterations, endpoint = False) #array of time points will have same size as iterations
             self.computeShapeDeviations() # will compute mean radius and hQs
             print(f"Shape analysis object created with {self.iterations} time points and fluctuations computed.")
+
         if shapes is None and correlationData is not None and analysisDictionary is None: #build from shapes
             correlations, correlationDeviations = correlationData
             self.iterations = correlations.shape[1]
@@ -147,7 +164,7 @@ class shapeAnalysis:
         }
         return analysis
     
-    def analyzeCorrelations(self, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None, mode = 'doubleExp'): 
+    def analyzeCorrelations(self, whichZero, fitModeMin, fitModeMax, fitPowers, inits=None, mode = 'normalizedSingleExp'): 
         #does all the analysis on the computed correlations
         self.fitTimeCorrelations(whichZero, inits, mode)
         self.fitParams(fitModeMin, fitModeMax, fitPowers, mode)
@@ -164,7 +181,7 @@ class shapeAnalysis:
         if signalProcess: #filter out the signal
             b, a = signal.butter(1, 1., fs = 60., btype='low', analog=False)
             rFiltered = np.empty((iterations, 1000))
-        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint=False) #Note that we assume angles are increasing and hence points should be in counterclockwise direction.
+        angleArray = np.linspace(0, 2*np.pi, interpolationPoints, endpoint = False) #Note that we assume angles are increasing and hence points should be in counterclockwise direction.
         rRaw = np.empty((iterations, interpolationPoints))
         for i in range(iterations):
             if self.shapes[i].geom_type == 'MultiPolygon': #multiple polygons detected, normally type is 'Polygon'
@@ -175,7 +192,8 @@ class shapeAnalysis:
             else: #single polygon
                 shape_x, shape_y = self.shapes[i].exterior.coords.xy
             contour = np.column_stack((shape_x, shape_y))
-            center = self.shapes[i].centroid
+            # center = self.shapes[i].centroid
+            center = polygonCentroid(contour)
             rs, thetas = cartesian2polar(contour - center.coords)
             rRaw[i] =  np.interp(angleArray, thetas, rs, period=2*np.pi) #interpolate r(theta) to a array of angles of #interpolationPoints values
             if signalProcess:
@@ -264,7 +282,11 @@ class shapeAnalysis:
                     fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
         elif mode == 'normalizedSingleExp' or mode == 'singleExp':
             for i in range(nParams):
-                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+                if fitPowers[i] is not None:
+                    fixedPower = True
+                else:
+                    fixedPower = False
+                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower = fixedPower)
         powStrings = ', '.join(f'{pow:.2f}' for pow in optimalFitPowers)
         print(f"Optimal fitting powers for mode {mode} fit: {powStrings}")
         self.fitParamsPowerLawCoefs = fittingCoefs

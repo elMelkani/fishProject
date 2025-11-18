@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from json import load
 import re
-from unittest.mock import NonCallableMagicMock
 import numpy as np
 import dedalus.public as d3
 import os
@@ -210,7 +208,7 @@ dd = 0.5
 bb = 2.0 # previously 2.0, now 1.0
 aa = -0.1
 
-runMode = 'timeCorrelations' # 'dataMaking' , 'powerPlotMaking', 'mathematicaDispersion', 'timeCorrelations'
+runMode = 'powerPlotMaking' # 'dataMaking' , 'powerPlotMaking', 'mathematicaDispersion', 'timeCorrelations'
 
 if __name__ == "__main__":
 
@@ -239,7 +237,7 @@ if __name__ == "__main__":
         loadEnsemble = True
         plotCorrelations = True
 
-    newF = 'big2BC'
+    newF = 'big2BCTry'
     folder = os.path.join(REPO_PATH, f"sde/newBC/{newF}/")
     createFolder(folder) #makes folder only if it does not already exist
     createFolder(rf'{folder}ensemble/') #makes folder only if it does not already exist
@@ -293,7 +291,7 @@ if __name__ == "__main__":
             # Ly = int(depthFactor*penDepth)
             # Ly = int(depthFactor*penDepth*(q/0.001)) # to keep Ly constant across qs
             # Ly = 100000
-            Lys = [50000, 100000]
+            Lys = [100000, 1000000, 10000000]
             Ly = Lys[depthInd]
             params = (q, Ly)
             means = np.zeros(len(omegas))

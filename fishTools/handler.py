@@ -8,8 +8,11 @@ import re
 import datetime
 from typing import Union
 
+from fishTools.fileManagement import createFolder
+from simulations.analysisClass import shapeAnalysis
+
 class VideoHandler:
-    """Handles video paths (video IO and metadata) for drone recordings."""
+    """Handles paths (video IO, metadata, contours, and analysis) for drone recordings."""
 
     def __init__(self, year: Union[int, float], month: str, day: Union[int, float], number: Union[int, float], version: Union[int, float], N: int, config: bool = True):
         """
@@ -56,19 +59,37 @@ class VideoHandler:
         # Configure video path and output directory
         # self.path_to_video = path_to_raw_videos / self.event_name / self.day / f"DJI_{self.number}.MOV"
         self.path_to_save = path_to_corrected_videos / self.event_name / self.day / f"DJI_{self.number}_{self.version}"
+    
+    def getShapeObject(self, whichContour): #almost always 'raw_contours'
+        """Load contour data and create a shapeAnalysis object."""
+        from shapely.geometry import Polygon
+        try:
+            contourPoints = np.load(self.path_to_save / f"{whichContour}.npy", allow_pickle=True) #shape is (nFrames, nPoints, 2)
+            whereToSaveAnalysis = self.path_to_save / f"anal_{whichContour}" 
+        except FileNotFoundError:
+            print("No contours found")
+            return None, None
+        createFolder(whereToSaveAnalysis)
+        # contourPoints = contourPoints[:, ::-1, :] #reverse the order of points to make it counter-clockwise
+        shapes = []
+        for contour in contourPoints:
+            shapes.append(Polygon(contour))
+        shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60)
+        whereToSaveAnalysis =  str(whereToSaveAnalysis) + "/" #we use it as a string in other places
+        return shapeObject, whereToSaveAnalysis
 
-    def getPlotPath(self, whichContour: str, plotName : str, mode : str | None = None) -> str:
-        """Get the path to save a specific type of plot."""
-        if mode is None:
-            return self.path_to_save / ('anal_' + whichContour) / plotName
-        else:
-            return self.path_to_save / ('anal_' + whichContour) / mode / plotName
+    # def getPlotPath(self, whichContour: str, plotName : str, mode : str | None = None) -> str:
+    #     """Get the path to save a specific type of plot."""
+    #     if mode is None:
+    #         return self.path_to_save / ('anal_' + whichContour) / plotName
+    #     else:
+    #         return self.path_to_save / ('anal_' + whichContour) / mode / plotName
 
-    def get_contours(self) -> np.ndarray:
-        contours = np.load(self.path_to_save / f"raw_contours.npy", allow_pickle=True)
-        if contours is None:
-            raise FileNotFoundError(f"Contours file not found: {self.path_to_save / f'raw_contours.npy'}")
-        return contours
+    # def get_contours(self) -> np.ndarray:
+    #     contours = np.load(self.path_to_save / f"raw_contours.npy", allow_pickle=True)
+    #     if contours is None:
+    #         raise FileNotFoundError(f"Contours file not found: {self.path_to_save / f'raw_contours.npy'}")
+    #     return contours
 
     def get_GSD(self) -> float:
         gsd = np.load(self.path_to_save / "GSD" / f"gsd_mean.npy", allow_pickle=True)

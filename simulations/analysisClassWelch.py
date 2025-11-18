@@ -261,7 +261,11 @@ class shapeAnalysis:
                     fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
         elif mode == 'normalizedSingleExp' or mode == 'singleExp':
             for i in range(nParams):
-                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i])
+                if fitPowers[i] is not None:
+                    fixedPower = True
+                else:
+                    fixedPower = False
+                fittingCoefs[i], optimalFitPowers[i] = fitPowerLaw(qFitArray, self.complexExpFitParams[fitModeMin:fitModeMax,i], fitPowers[i], fixedPower = fixedPower)
         powStrings = ', '.join(f'{pow:.2f}' for pow in optimalFitPowers)
         print(f"Optimal fitting powers for mode {mode} fit: {powStrings}")
         self.fitParamsPowerLawCoefs = fittingCoefs

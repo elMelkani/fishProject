@@ -28,6 +28,11 @@ sde/newBC/try*
 sde/newBC/step/*
 sde/newBC/big2BC/*
 sde/newBC/big2BCNewParam/*
+sde/newBC/big2BC*
+sde/newBC/maybe*
+sde/newBC/step2/*
+sde/newBC/stepTest*
+sde/newBC/test2BCdepth*
 
 simulations/saves/*
 simulations/savesRect/*
