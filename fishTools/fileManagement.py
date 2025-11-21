@@ -83,7 +83,7 @@ def readSimulationPickle(filePath:str, endIter = np.inf) -> tuple:
             lists[i][j] = val
     
     if n == 3:
-        return (lists[0], lists[1], lists[2],)
+        return (lists[0], lists[1], lists[2],) # typically poss, orients, shapes
     elif n == 4:
         return (lists[0], lists[1], lists[2], lists[3],)
 
