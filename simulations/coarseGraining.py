@@ -27,13 +27,20 @@ class CoarseGrainer:
         
         print(f"Loaded data with shape: positions {self.poss.shape}, orientations {self.orients.shape}")
 
-    def coarseGrain(self, sigma=1.0, N_grid=200, densityThreshold = 1e-4): #The one to use!
-        
+    def coarseGrain(self, coarseGrainingSpecification): #The one to use!
+
+        self.coarseGrainingSpecification = coarseGrainingSpecification
+        sigma = coarseGrainingSpecification['sigma']
+        N_grid = coarseGrainingSpecification['N_grid']
+        densityThreshold = coarseGrainingSpecification['densityThreshold'] # for normalizing polarization field
+        normalizationThreshold = coarseGrainingSpecification.get('normalizationThreshold', None) # for normalizing density field, optional
+
         n_frames, n_particles, _ = self.poss.shape
 
         rho = np.zeros((n_frames, N_grid, N_grid)) # (t, y, x)
         p = np.zeros((n_frames, N_grid, N_grid, 2)) # (t, y, x, 2)
         denominators = np.zeros((n_frames, N_grid, N_grid)) # (t, y, x) # for correcting fields near edges
+        normalizedRho = np.zeros((n_frames, N_grid, N_grid))
         
         # Create orientation vectors [cos(θ), sin(θ)]
         p_vectors = np.stack((np.cos(self.orients), np.sin(self.orients)), axis=-1)
@@ -86,27 +93,29 @@ class CoarseGrainer:
             p[t, :, :, 0] = gaussian_filter(w_delta[:, :, 0], sigma=sigmas, mode='constant')
             p[t, :, :, 1] = gaussian_filter(w_delta[:, :, 1], sigma=sigmas, mode='constant')
             
-            # Normalize by density
+            # Normalize polarization by density
             rho2 = np.array(rho[t])
             rho2[rho2 < densityThreshold] = np.nan
             p[t, :, :, 0] = p[t, :, :, 0] / rho2
             p[t, :, :, 1] = p[t, :, :, 1] / rho2
 
+            #Normalize density near edges
+            if normalizationThreshold is not None:
+                mask = denominators[t] < normalizationThreshold
+                normalizedRho[t] = rho[t].copy()
+                normalizedRho[t][mask] = np.nan
+                normalizedRho[t][~mask] = normalizedRho[t][~mask] / denominators[t][~mask]
+
         shapeMasks = np.array(shapeMasks)
         self.rho = rho
         self.p = p
+        self.normalizedRho = normalizedRho
         self.denominators = denominators
         self.shapeMasks = shapeMasks
         self.grid_x = grid_x
         self.grid_y = grid_y
 
-        self.coarseGrainingSpecification = {
-            'sigma': sigma,
-            'N_grid': N_grid,
-            'densityThreshold': densityThreshold
-        }
-        
-        return rho, p, denominators, shapeMasks, grid_x, grid_y
+        return rho, p, normalizedRho, denominators, shapeMasks, grid_x, grid_y
     
     # def run(self, sigma=1.0, N_grid=200, save_data=True, output_folder="data/coarse_grained"):
     #     print("Starting scipy-optimized coarse-graining analysis...")
@@ -136,8 +145,6 @@ class CoarseGrainer:
             """,
             'params': self.params,
             'coarseGrainingSpecification': self.coarseGrainingSpecification,
-            'rhos': self.rho,
-            'ps': self.p,
             'grid_x': self.grid_x,
             'grid_y': self.grid_y
         }
@@ -146,15 +153,13 @@ class CoarseGrainer:
         N_grid = self.coarseGrainingSpecification['N_grid']
         self.folder = Path(output_folder) / f"sigma_{sigma}_N_{N_grid}"
         self.folder.mkdir(parents=True, exist_ok=True)
-        
-        rho_file = self.folder / "rhos.npy"
-        p_file = self.folder / "ps.npy"
 
         with open(self.folder / "description.pkl", 'wb') as f:
             pickle.dump(dict, f)
         
-        np.save(rho_file, self.rho)
-        np.save(p_file, self.p)
+        np.save(self.folder / "rhos.npy", self.rho)
+        np.save(self.folder / "ps.npy", self.p)
+        np.save(self.folder / "normalizedRho.npy", self.normalizedRho)
         np.save(self.folder / "shapes.npy", self.shapes)
         
         print(f"Data saved to {self.folder}")
