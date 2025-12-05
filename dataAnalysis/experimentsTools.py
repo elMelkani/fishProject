@@ -9,6 +9,9 @@ from fishTools.fileManagement import createFolder
 from simulations.analysisClass import shapeAnalysis
 
 def getEvent(df, categoryDict = None, row = None, multiple = False):
+    """
+    Returns a list of eventX objects based on the provided categoryDict or row.
+    """
     if row is not None:
         eventX = VideoHandler(year = row['Year'], month = row['Month'], day = row['Day'], number = row['Number'], version = row['Version'], N = 10)
     elif categoryDict is not None:
@@ -28,6 +31,34 @@ def getEvent(df, categoryDict = None, row = None, multiple = False):
         eventX.creatorRow = row
         eventList.append(eventX)
     return eventList
+
+def getInformation(df, whichContour, mode, categoryDict: dict, list1: list[str], list2: list[str]) -> tuple[dict, dict, bool]:
+    """
+    df: pandas DataFrame containing metadata of all events
+    whichContour: str - type of contour to analyze (e.g., 'raw_contours')
+    mode: str - analysis mode (e.g., 'normalizedSingleExp', 'normalizedDoubleExp')
+    categoryDict: dict - dictionary specifying the category to filter events (e.g., {'Year': 2023, 'Month': 'March'})
+    list1: list of str - list of information keys to retrieve from analysis
+    list2: list of str - list of information keys to retrieve from fitting results
+    """
+    success = True
+    dictAnalysisPath = f"anal_{whichContour}/analysis.npy"
+    dictFitPath = f"anal_{whichContour}/{mode}/fit.npy"
+    infoDict = getDictofInfos(df, categoryDict, list1, dictAnalysisPath)
+    if len(list2) != 0:
+        fitDict = getDictofInfos(df, categoryDict, list2, dictFitPath)
+        if not infoDict['rowIndices'] == fitDict['rowIndices']:
+            print(f"Mismatch between the two dicts, we have {infoDict['rowIndices']} and {fitDict['rowIndices']}")
+            success = False
+            return infoDict, fitDict, success
+    else:
+        fitDict = {}
+    
+    if len(infoDict['rowIndices']) == 0:
+        print(f"No data found for category {getCategoryString(categoryDict)}")
+        success = False
+
+    return infoDict, fitDict, success
 
 def campaignChecker(row, category):
     """ Checks if a row matches the category
@@ -116,6 +147,7 @@ def getDictofInfos(df, categoryDict, queries, loadFile, labelOptions = []):
         infoDict[query] = []
     infoDict['rowIndices'] = [] # default entries that will always be loaded
     infoDict['gsds'] = []
+    infoDict['eventXs'] = []
     for ind, row in df.iterrows():
         if not campaignChecker(row, categoryDict): # check if this row matches the category
             continue
@@ -127,16 +159,17 @@ def getDictofInfos(df, categoryDict, queries, loadFile, labelOptions = []):
             print("Dict not found")
             continue
 
-        category = categoryDict.copy()
-        if 'Year' in labelOptions:
-            category['Year'] = row['Year']
-        if 'Month' in labelOptions:
-            category['Month'] = row['Month']
-        if 'Day' in labelOptions:
-            category['Day'] = row['Day']
+        # category = categoryDict.copy()
+        # if 'Year' in labelOptions:
+        #     category['Year'] = row['Year']
+        # if 'Month' in labelOptions:
+        #     category['Month'] = row['Month']
+        # if 'Day' in labelOptions:
+        #     category['Day'] = row['Day']
 
         infoDict['rowIndices'].append(ind)
         infoDict['gsds'].append(row['GSD'])
+        infoDict['eventXs'].append(eventX)
         for query in queries:
             infoDict[query].append(analysisDict[query])
     return infoDict

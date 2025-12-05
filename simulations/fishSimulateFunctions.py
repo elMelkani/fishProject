@@ -3,7 +3,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import alphashape
-from shapely.geometry.polygon import orient
+from shapely.geometry import polygon, Point
 from numba import njit
 
 def normalizeAngle(angs):
@@ -82,7 +82,7 @@ def getUpperBoundary(pos, Lx, margin = 7, alpha = 0.3):
         shape = totalShape
     else: #multiple polygons detected, normally type is 'Polygon'
         shape = totalShape.geoms[indexMax]
-    shapeCounterClockwise = orient(shape, sign = +1.0)  # Ensures counter-clockwise orientation
+    shapeCounterClockwise = polygon.orient(shape, sign = +1.0)  # Ensures counter-clockwise orientation
     shape_x, shape_y = shapeCounterClockwise.exterior.coords.xy
     centroid = list(shapeCounterClockwise.centroid.coords[0])[1] # get y coordinate of centroid
     
@@ -130,3 +130,18 @@ def numbaGetContour(nicePoints, Lx, cutoff = 10):
 def checkUpperBoundary(points, Lx):
     good = (np.abs(points[0][0] - Lx - points[-1][0]) < 1e-3) # if first and last points are close, then its a good boundary
     return good
+
+def polygonCentroid(contour):
+    """
+    Computes the center of mass of a polygon.
+    """
+    # see https://en.wikipedia.org/wiki/Centroid # of a polygon
+    X = contour[:, 0]
+    Y = contour[:, 1]
+    X1 = np.roll(X, -1)
+    Y1 = np.roll(Y, -1)
+    cross = X * Y1 - X1 * Y
+    A = 0.5 * np.sum(cross)  # shoelace
+    Cx = np.sum((X + X1) * cross) / (6 * A)
+    Cy = np.sum((Y + Y1) * cross) / (6 * A)
+    return Point(Cx, Cy)

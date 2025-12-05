@@ -11,7 +11,7 @@ import init_phycalc
 from fishTools.correlation import timeCorrelation, dispersionCalculation, normalizedDispersionWelch, dispersionCalculationWelch
 from fishTools.fitting import getFittingFunction, getFit, getNParams, processParameters, fitPowerLaw, fitPowerLawLinear, fitDispersion, normalizedLorentzianGeneral, eqnNormalizedLorentzianGeneral, normalizedLorentzian, eqnNormalizedLorentzian
 from fishTools.plotting import plotAutocorrelation, plotAutocorrelations, plotDispersion, plotDispersionSlice, giveSecondAxis, getParameterNames, plotParams2
-from simulations.fishSimulateFunctions import shapePercentageOrderParameter
+from simulations.fishSimulateFunctions import shapePercentageOrderParameter, polygonCentroid
 
 plt.rcParams['savefig.dpi'] = 300  #500 is nice
 plt.rcParams['savefig.format'] = 'jpeg' #jpeg is much faster, png is less compressed
@@ -19,18 +19,6 @@ plt.ioff() #turn off interactive mode
 figSize = (9, 5.5)
 figSize2 = (10.5, 6.0) #for plots with 3 columns
 figSizeThreePanel = (18,6) # for plots with 3 columns
-
-def polygonCentroid(contour):
-    # see https://en.wikipedia.org/wiki/Centroid # of a polygon
-    X = contour[:, 0]
-    Y = contour[:, 1]
-    X1 = np.roll(X, -1)
-    Y1 = np.roll(Y, -1)
-    cross = X * Y1 - X1 * Y
-    A = 0.5 * np.sum(cross)  # shoelace
-    Cx = np.sum((X + X1) * cross) / (6 * A)
-    Cy = np.sum((Y + Y1) * cross) / (6 * A)
-    return Point(Cx, Cy)
 
 def cartesian2polar(contour, checkClockwise = False):
     # turns out correcting the order is not important. So we keep checkClockwise as False.

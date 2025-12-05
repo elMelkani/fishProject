@@ -59,6 +59,10 @@ class VideoHandler:
         # Configure video path and output directory
         # self.path_to_video = path_to_raw_videos / self.event_name / self.day / f"DJI_{self.number}.MOV"
         self.path_to_save = path_to_corrected_videos / self.event_name / self.day / f"DJI_{self.number}_{self.version}"
+
+    def getDescriptor(self) -> str:
+        """Get a string descriptor for the video based on its metadata."""
+        return f"{self.year}_{self.month}_{self.day}_Num{self.number}_Ver{self.version}_N{self.N}"
     
     def getShapeObject(self, whichContour): #almost always 'raw_contours'
         """Load contour data and create a shapeAnalysis object."""

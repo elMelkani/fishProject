@@ -267,11 +267,23 @@ def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, pl
             ax.set_title(val)
     return ax, start, end
 
-def addManyPlots(ax, labels, xs, ys, plotKind = 'plot', linestyle ="-", alpha = 1.0):
+def addManyPlots(ax, labels, xs, ys, **kwargs):
     numUnique = len(set(labels))
     colorsHUSL = sns.color_palette("husl", numUnique)
     usedLabels = set()
     colorCounter = -1 # will become 0 with the first iteration
+
+    # define default values for plotting options
+    plotKind = 'plot'
+    linestyle = '-'
+    alpha = 1.0
+    for k, val in kwargs.items():
+        if k == "plotKind":
+            plotKind = val
+        elif k == "linestyle":
+            linestyle = val
+        elif k == 'alpha':
+            alpha = val
     for i, label in enumerate(labels):
         if label not in usedLabels:
             colorCounter += 1
