@@ -4,7 +4,7 @@ import pickle
 import tqdm
 from pathlib import Path
 from scipy.ndimage import gaussian_filter
-from shapely.geometry import Point
+from shapely.geometry import Point, Polygon
 
 
 from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, readSimulationPickle
@@ -52,6 +52,7 @@ class CoarseGrainer:
         grid_y = np.linspace(min_xy[1], max_xy[1], N_grid)
         dx = grid_x[1] - grid_x[0]
         dy = grid_y[1] - grid_y[0]
+        cell_area = dx * dy
         
         # Convert sigma from physical units to grid units
         sigmas = [sigma / dx, sigma / dy]
@@ -60,17 +61,29 @@ class CoarseGrainer:
         shapeMasks = []
         for t in tqdm.tqdm(range(n_frames), desc="Coarse-graining frames"):
             # Get shape polygon for current frame
-            shape_mask = np.zeros((N_grid, N_grid), dtype=bool)
+            # shape_mask = np.zeros((N_grid, N_grid), dtype=bool)
+            shape_mask = np.zeros((N_grid, N_grid), dtype=float)
             shape_polygon = self.shapes[t]
             for i in range(N_grid):
                 for j in range(N_grid):
-                    if shape_polygon.contains(Point(XX[i,j], YY[i,j])):
-                        shape_mask[i, j] = True
+                    # if shape_polygon.contains(Point(XX[i,j], YY[i,j])):
+                    #     shape_mask[i, j] = True
+                    # construct grid cell polygon
+                    x = XX[i, j]
+                    y = YY[i, j]
+                    cell = Polygon([
+                        (x - dx/2, y - dy/2),
+                        (x + dx/2, y - dy/2),
+                        (x + dx/2, y + dy/2),
+                        (x - dx/2, y + dy/2)
+                    ])
+                    inter = shape_polygon.intersection(cell)
+
+                    if not inter.is_empty:
+                        shape_mask[i, j] = inter.area / cell_area
             shapeMasks.append(shape_mask)
-            
-            weight = np.zeros((N_grid, N_grid))
-            weight[shape_mask] = 1.0
-            denominators[t] = gaussian_filter(weight, sigma=sigmas, mode='constant') # to correct for fields becoming smaller near boundaries
+
+            denominators[t] = gaussian_filter(shape_mask, sigma=sigmas, mode='nearest') # to correct for fields becoming smaller near boundaries
             # Create delta function grids (particle positions as point masses)
             rho_delta = np.zeros((N_grid, N_grid))
             w_delta = np.zeros((N_grid, N_grid, 2)) # w is rho times p
@@ -89,9 +102,9 @@ class CoarseGrainer:
                 w_delta[yi, xi, 1] += p_vectors[t, i, 1]  # SWAPPED
             
             # Apply Gaussian convolution
-            rho[t] = gaussian_filter(rho_delta, sigma=sigmas, mode='constant')
-            p[t, :, :, 0] = gaussian_filter(w_delta[:, :, 0], sigma=sigmas, mode='constant')
-            p[t, :, :, 1] = gaussian_filter(w_delta[:, :, 1], sigma=sigmas, mode='constant')
+            rho[t] = gaussian_filter(rho_delta, sigma=sigmas, mode='nearest')
+            p[t, :, :, 0] = gaussian_filter(w_delta[:, :, 0], sigma=sigmas, mode='nearest')
+            p[t, :, :, 1] = gaussian_filter(w_delta[:, :, 1], sigma=sigmas, mode='nearest')
             
             # Normalize polarization by density
             rho2 = np.array(rho[t])
@@ -151,7 +164,9 @@ class CoarseGrainer:
 
         sigma = self.coarseGrainingSpecification['sigma']
         N_grid = self.coarseGrainingSpecification['N_grid']
-        self.folder = Path(output_folder) / f"sigma_{sigma}_N_{N_grid}"
+
+        which = self.coarseGrainingSpecification['whichSimulation']
+        self.folder = Path(output_folder) / f"{which[-5:]}_sigma_{sigma}_N_{N_grid}"
         self.folder.mkdir(parents=True, exist_ok=True)
 
         with open(self.folder / "description.pkl", 'wb') as f:

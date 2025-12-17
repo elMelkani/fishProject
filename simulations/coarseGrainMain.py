@@ -7,13 +7,14 @@ sys.path.append('/Volumes/Home Bartololab3/fishProject')
 from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, SHARED_PATH
 import coarseGraining
 
-newF = 'May14'
+newF = 'May19'
 folder = Path(REPO_PATH) / "simulations" / "saves" / newF
-seed = 2
+seed = 3
 fileName = ""
 
 startIter = 500
-endIter = 10000
+endIter = 15000
+# endIter = 550
 
 params = loadDictFromCSV(f"{folder}/params.csv")
 

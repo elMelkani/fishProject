@@ -21,10 +21,11 @@ pickle.DEFAULT_PROTOCOL = pickle.HIGHEST_PROTOCOL
 colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
 
 ####CHANGE THESE:
-runType = 'savesRect' # Options: 'saves' and 'savesRect'
-newF = 'July30Rect'
+runType = 'saves' # Options: 'saves' and 'savesRect'
+newF = 'May19'
 seeds = np.arange(9,12) # 0 to 11
 seeds = np.arange(0,9)
+seeds = np.array([3])
 mode = 'normalizedSingleExp'
 
 def makeNiceRoundShapeObject(shapes, speed, modeMax):
@@ -137,7 +138,7 @@ def doFitByMode(path, mode):
 runFolder = os.path.join(REPO_PATH, f"simulations/{runType}/{newF}/")
 fileNamePrefix = ""
 
-boolNonFitFig = False
+boolNonFitFig = True
 
 params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 
