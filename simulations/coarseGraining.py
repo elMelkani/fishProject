@@ -7,7 +7,7 @@ from scipy.ndimage import gaussian_filter
 from shapely.geometry import Point, Polygon
 
 
-from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, readSimulationPickle
+from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, readSimulationPickle, createFolder
 
 class CoarseGrainer:
     def __init__(self, pickle_file, params=None):
@@ -162,12 +162,14 @@ class CoarseGrainer:
             'grid_y': self.grid_y
         }
 
-        sigma = self.coarseGrainingSpecification['sigma']
-        N_grid = self.coarseGrainingSpecification['N_grid']
+        # sigma = self.coarseGrainingSpecification['sigma']
+        # N_grid = self.coarseGrainingSpecification['N_grid']
 
-        which = self.coarseGrainingSpecification['whichSimulation']
-        self.folder = Path(output_folder) / f"{which[-5:]}_sigma_{sigma}_N_{N_grid}"
-        self.folder.mkdir(parents=True, exist_ok=True)
+        # which = self.coarseGrainingSpecification['whichSimulation']
+        # self.folder = Path(output_folder) / f"{which[-5:]}_sigma_{sigma}_N_{N_grid}"
+        # self.folder.mkdir(parents=True, exist_ok=True)
+        self.folder = Path(f'{output_folder}/seed_{self.coarseGrainingSpecification["seedNumber"]}')
+        createFolder(self.folder)
 
         with open(self.folder / "description.pkl", 'wb') as f:
             pickle.dump(dict, f)
