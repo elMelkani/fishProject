@@ -133,11 +133,11 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = 'may14'
+newF = 'may13'
 seeds = range(12) # 0 to 11
 # seeds = [2,3,4,5,6,7,8,9,10,11] # 2 to 11
 # seeds = [8,10]
-seeds = [2]
+# seeds = [2]
 
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
@@ -183,4 +183,4 @@ for seed in seeds:
 
     polarizations, millings, shapePercentages = getOrderParameters(poss, orients, shapes)
 
-    makeVideo(fishObject = "rings", kinematicInfo = True, showShapes = True, showInteractionZones = True)
+    makeVideo(fishObject = "quiver", kinematicInfo = True, showShapes = True, showInteractionZones = True)

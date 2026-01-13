@@ -22,10 +22,10 @@ colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
 
 ####CHANGE THESE:
 runType = 'saves' # Options: 'saves' and 'savesRect'
-newF = 'May19'
-seeds = np.arange(9,12) # 0 to 11
-seeds = np.arange(0,9)
-seeds = np.array([3])
+newF = 'may19'
+seeds = np.arange(12) # 0 to 11
+# seeds = np.arange(8, 12)
+# seeds = np.array([3])
 mode = 'normalizedSingleExp'
 
 def makeNiceRoundShapeObject(shapes, speed, modeMax):
@@ -168,6 +168,7 @@ for seed in seeds:
             finalIter = int(row['endIter'])
             startIter = int(row['startIter'])
         else:
+            print("No manual analyses file found!")
             # startIter = 100
             # polarizations, millings, shapePercentages = getOrderParameters(np.array(poss), np.array(orients), np.array(shapes))
             # with open(f"{path}orders.pkl", "wb") as f: #use ab to append

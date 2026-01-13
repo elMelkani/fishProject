@@ -162,7 +162,8 @@ class fishSimulation:
             self.orient = orient
             polarizations[i] = polarizationOrderParameter(pos, orient)
             millings[i] = millingOrderParameter(pos - L/2, orient)
-            shapePercentages[i] = shapePercentageOrderParameter(shape)
+            shapePercentage, _ = shapePercentageOrderParameter(shape)
+            shapePercentages[i] = shapePercentage
 
             if shapePercentages[i] < 1: #two polygons detected, normally type is 'Polygon'
                 print(f"S{self.seed}: Shapes broken, biggest shape has {shapePercentages[i]:2f} fractional area")

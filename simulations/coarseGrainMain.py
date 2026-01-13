@@ -5,12 +5,13 @@ import pandas as pd
 import sys
 sys.path.append('/Volumes/Home Bartololab3/fishProject')
 
+import init_phycalc
 from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, SHARED_PATH, createFolder
 import coarseGraining
 
 boolParticular = True
 
-newF = 'May14'
+newF = 'may14'
 folder = Path(REPO_PATH) / "simulations" / "saves" / newF
 params = loadDictFromCSV(f"{folder}/params.csv")
 df = pd.read_csv(f'{folder}/analysesManual.csv', sep=',')

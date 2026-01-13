@@ -19,6 +19,7 @@
 
 # folders:
 logs/*
+tests/personal/*
 sde/BVP/*
 sde/saves/*
 sde/annulus/logs/*
