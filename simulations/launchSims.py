@@ -60,14 +60,14 @@ params = {
     "v0": 0.1, #should always be smaller than rr/dt
     "sigma": 0.15, #strength of noise
     "alpha": np.pi*250/180, #field of perception
-    "omega": np.pi*10/180, #max turning speed in radians per unit time
-    "L": 2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
+    "omega": np.pi*7.5/180, #max turning speed in radians per unit time
+    "L": 1.25*2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3
 }
 
-newF = '26jan11'
+newF = '26jan15'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

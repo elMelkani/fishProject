@@ -6,7 +6,6 @@ from pathlib import Path
 from scipy.ndimage import gaussian_filter
 from shapely.geometry import Point, Polygon
 
-
 from fishTools.fileManagement import loadDictFromCSV, REPO_PATH, readSimulationPickle, createFolder
 
 class CoarseGrainer:
@@ -59,7 +58,7 @@ class CoarseGrainer:
         XX, YY = np.meshgrid(grid_x, grid_y)
 
         shapeMasks = []
-        for t in tqdm.tqdm(range(n_frames), desc="Coarse-graining frames"):
+        for t in tqdm.tqdm(range(n_frames), desc="Coarse-graining frames", ascii=True):
             # Get shape polygon for current frame
             # shape_mask = np.zeros((N_grid, N_grid), dtype=bool)
             shape_mask = np.zeros((N_grid, N_grid), dtype=float)

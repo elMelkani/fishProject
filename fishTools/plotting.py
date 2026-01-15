@@ -269,7 +269,7 @@ def plotDispersionSlice(ax, dispersionSlice, frequenciesSorted, label = None, pl
 
 def addManyPlots(ax, labels, xs, ys, **kwargs):
     numUnique = len(set(labels))
-    colorsHUSL = sns.color_palette("husl", numUnique)
+    colorPalette = sns.color_palette("husl", numUnique)
     usedLabels = set()
     colorCounter = -1 # will become 0 with the first iteration
 
@@ -284,6 +284,12 @@ def addManyPlots(ax, labels, xs, ys, **kwargs):
             linestyle = val
         elif k == 'alpha':
             alpha = val
+        elif k == "xlabel":
+            ax.set_xlabel(val)
+        elif k == "ylabel":
+            ax.set_ylabel(val)
+        elif k == "colorPalette":
+            colorPalette = val
     for i, label in enumerate(labels):
         if label not in usedLabels:
             colorCounter += 1
@@ -292,9 +298,9 @@ def addManyPlots(ax, labels, xs, ys, **kwargs):
         else:
             plotLabel = None  # no label
         if plotKind == 'plot':
-            ax.plot(xs[i], ys[i], color = colorsHUSL[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1) 
+            ax.plot(xs[i], ys[i], color = colorPalette[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1) 
         elif plotKind == 'scatter':
-            ax.scatter(xs[i], ys[i], color = colorsHUSL[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1)
+            ax.scatter(xs[i], ys[i], color = colorPalette[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1)
 
 # colors = plt.cm.tab10.colors
 # colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']
