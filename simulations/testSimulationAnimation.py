@@ -10,6 +10,11 @@ Created on Tue Oct 22 09:29:46 2024 by amelkani
 
 import seaborn as sns
 import numpy as np
+
+# import matplotlib
+# matplotlib.use("TkAgg")
+# print(matplotlib.get_backend())
+
 import matplotlib.colors as mcolors
 
 import matplotlib.pyplot as plt
@@ -40,25 +45,25 @@ def randomPositions():
     iPos[:,1] += posRads*np.sin(posAngs)
     return iPos
 
-N, iterations = 1000, 20000 #use N 4500
-boundaryDynamics = True 
+N, iterations = 2000, 20000 #use N 4500
+boundaryDynamics = False 
 if boundaryDynamics:
     Lx = 40*2
     packing = 0.8
     Ly = np.pi*N*packing/Lx
 else:
-    Lx = 80
-    Ly = 80
+    Lx = 100
+    Ly = 100
 
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 9.0, #radius of orientation zone
-    "ra": 9.7, # 7 radius of attraction zone
+    "ro": 7.0, #radius of orientation zone
+    "ra": 7.001, # 7 radius of attraction zone
     "dt": 1.0,
     "v0": 0.1, # 25 should always be smaller than rr/dt
     "sigma": 0.1, #strength of noise
-    "alpha": np.pi*310/180, #field of perception
-    "omega": np.pi*20/180, #max turning speed in radians per unit time
+    "alpha": np.pi*220/180, #field of perception
+    "omega": np.pi*8/180, #max turning speed in radians per unit time
     "Lx": Lx, #
     "Ly": Ly,
     "N": N,
@@ -66,7 +71,8 @@ params = {
     "alphaParameter": 0.3,
     "boundaryDynamics": boundaryDynamics,
     "guidePortionFromLast": 9.7, #guide fish if they are less than this value above the most bottom fish
-    "seed": 21
+    "seed": 21,
+    "noShapes": True
 }
 fishObject = 'quiver'
 print(f'{Lx}, {Ly}')
@@ -92,7 +98,8 @@ elif fishObject == "rings":
         circAll.append(ax.add_artist(circ))
 
 time_text = ax.text(0.02, 0.95, '', transform=ax.transAxes)
-plotShape, = ax.plot([], [], 'r-', lw=2)
+if not params['noShapes']:
+    plotShape, = ax.plot([], [], 'r-', lw=2)
 
 N2 = 1
 circRep = []
@@ -117,10 +124,18 @@ gen = simulator.simulateContinuous() #create a generator
 def animate(i):
     animationTuple = ()
 
-    try:
-        pos, orient, shape, guideValue = next(gen)
-    except StopIteration as e: #The generator is exhausted
-        successBool = e.value  # Capture the returned value
+    if params['boundaryDynamics']:
+        try:
+            pos, orient, shape, guideValue = next(gen)
+        except StopIteration as e: #The generator is exhausted
+            successBool = e.value  # Capture the returned value
+    else:
+        try:
+            pos, orient, shape = next(gen)
+        except StopIteration as e: #The generator is exhausted
+            successBool = e.value  # Capture the returned value
+
+    # print(pos)
 
     if fishObject == "quiver":
         qv.set_offsets(pos)
@@ -145,7 +160,7 @@ def animate(i):
         plotShape.set_data(shape[:,0], shape[:,1])
         animationTuple = animationTuple + (plotShape,)
     
-    else:
+    elif not params['noShapes']:
         _, indexMax = shapePercentageOrderParameter(shape)
         if indexMax is not None: # multiple shapes
             shape = shape.geoms[indexMax]
@@ -162,5 +177,4 @@ def animate(i):
     return animationTuple
 
 anim = FuncAnimation(fig, animate, np.arange(1, 300000), interval = 1, blit = True)
-
 plt.show()

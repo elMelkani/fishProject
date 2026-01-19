@@ -1,3 +1,4 @@
+import re
 import numpy as np
 from numba import njit, types, float32
 from numba.typed import List
@@ -5,7 +6,7 @@ from numba.typed import List
 @njit
 def minimum_image(dvec, Lx, Ly):
      # computes the right pointer.
-    dvec[0] -= Lx * np.round(dvec[0] / Lx)
+    dvec[0] -= np.float32(Lx * np.round(dvec[0] / Lx))
     # dvec[1] -= Ly * np.round(dvec[1] / Ly) # don't see stuff thru x axis
     return dvec
 
@@ -61,9 +62,9 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, guidePort
                 idx = cell_list[i, j, a]
                 pos = positions[idx]
 
-                att = np.zeros((1, 2), dtype=np.float32)
-                ori = np.zeros((1, 2), dtype=np.float32)
-                rep = np.zeros((1, 2), dtype=np.float32)
+                att = np.zeros(2, dtype=np.float32)
+                ori = np.zeros(2, dtype=np.float32)
+                rep = np.zeros(2, dtype=np.float32)
                 repulsedFlag = False
                 gotSomething = False
                 
@@ -89,11 +90,20 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, guidePort
                             dvec = positions[jdx] - pos # points to nbr
                             dvec = minimum_image(dvec, Lx, Ly) #accounts for PBC
                             dist2 = dvec[0]**2 + dvec[1]**2
+                            if dist2 != 0:
+                                inv_dist = np.float32(1.0 / np.sqrt(dist2))
+                            else: # to avoid division by zero
+                                inv_dist = np.float32(0.0)
                             if dist2 < rr**2: #if have repelling nbr we dont check for others
                                 # neighbours[idx].append(jdx)
                                 # pointers[idx].append(dvec)
-                                rep = rep - dvec/np.sqrt(dist2)
-                                repulsedFlag = True
+
+                                if dist2 != 0: # sometimes two fish are exactly at the same position so we avoid doing anything.
+                                    rep[0] -= dvec[0] * inv_dist
+                                    rep[1] -= dvec[1] * inv_dist
+                                    if np.isnan(rep[0]) or np.isnan(rep[1]):
+                                        print('NaN in repulsion vector for fish')
+                                    repulsedFlag = True
                             elif not repulsedFlag: #not repelled
                                 if dist2 < ra**2: #nbr detected within cutoff
                                     if canSee(dvec, orients[idx], alpha):
@@ -105,7 +115,8 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, guidePort
                                             sin = np.sin(orients[jdx])
                                             ori = ori + np.array([cos, sin], dtype=np.float32)
                                         else:
-                                            att = att + dvec/np.sqrt(dist2)
+                                            att[0] += dvec[0] * inv_dist
+                                            att[1] += dvec[1] * inv_dist
                 if repulsedFlag:
                     newDirections[idx] = rep
                 elif gotSomething:
@@ -113,6 +124,8 @@ def _findNeighboursCore(positions, orients, Lx, Ly, rr, ro, ra, alpha, guidePort
                 else:
                     cos = np.cos(orients[idx])
                     sin = np.sin(orients[idx])
+                    # if np.isnan(orients[idx, 0]) or np.isnan(orients[idx, 1]):
+                    #     print('NaN in orientation for fish')
                     newDirections[idx] = np.array([cos, sin], dtype=np.float32)
     newAngles = np.arctan2(newDirections[:,1], newDirections[:,0])
     return 1, 1, newAngles
