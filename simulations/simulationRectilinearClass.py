@@ -65,14 +65,24 @@ class fishSimulationRect:
                 self.orient = iOrient
         else:
             if iPos is None:
+
+                
                 posAngs = np.random.uniform(-np.pi, np.pi, size = self.N).astype(np.float16) #precision up to 10^(-5)
+
+                #MILLING WITH SWARMING CORE AND AROUND 20K FISH
                 # r1 = self.ro/2
                 # r2 = np.sqrt(r1**2+self.N/4)
                 # posRads = np.random.uniform(r1, 1.2*r2, size = self.N).astype(np.float16)
 
-                r1 = 2*self.ro
-                r2 = np.sqrt(r1**2+self.N/3)
-                posRads = np.random.uniform(r1, 1.2*r2, size = self.N).astype(np.float16)
+                #MILLING WITH SWARMING CORE AND AROUND 50K FISH
+                # r1 = 2*self.ro
+                # r2 = np.sqrt(r1**2+self.N/3)
+                # posRads = np.random.uniform(r1, 1.2*r2, size = self.N).astype(np.float16)
+
+                #USE FOR MILLING WITH HOLE
+                r1 = self.ro
+                r2 = np.sqrt(r1**2+ self.N/2)
+                posRads = np.random.uniform(r1, 1.6*r2, size = self.N).astype(np.float16)
 
                 iPos = np.full((self.N, 2), 0.5*self.L)
                 iPos[:,0] += posRads*np.cos(posAngs)

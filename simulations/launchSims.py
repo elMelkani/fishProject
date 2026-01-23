@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from simulationClass import fishSimulation
+from simulationRectilinearClass import fishSimulationRect
 import init_phycalc
 from fishSimulateFunctions import makerOrderParameterPlot
 from fishTools.fileManagement import createFolder, writeRowsToCSV, REPO_PATH
@@ -22,7 +23,8 @@ def launchCompute(seed):
     createFolder(f'{folder}run{seed}')
     temp = params.copy()
     temp['seed'] = seed
-    simulator = fishSimulation(temp)
+    # simulator = fishSimulation(temp)
+    simulator = fishSimulationRect(temp)
     gen = simulator.simulateContinuous() #create a generator
     with open(f"{folder}run{seed}/{fileName}{seed}.pkl", "wb") as f: #use ab to append
         while True:
@@ -49,25 +51,40 @@ else:
     numRealizations = 12
     nProcesses = min(numRealizations, 25)
 
-N, iterations = 20000, 20000
+N, iterations = 4000, 20000
 print(f"N: {N} & iters: {iterations}")
+
+# params = {
+#     "rr": 1.0, #radius of repulsion zone
+#     "ro": 7.0, #radius of orientation zone
+#     "ra": 7.001, #radius of attraction zone
+#     "dt": 1.0,
+#     "v0": 0.1, #should always be smaller than rr/dt
+#     "sigma": 0.01, #strength of noise
+#     "alpha": np.pi*300/180, #field of perception
+#     "omega": np.pi*8/180, #max turning speed in radians per unit time
+#     "L": 1.25*2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
+#     "N": N,
+#     "iterations": iterations,
+#     "alphaParameter": 0.3
+# }
 
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 6.0, #radius of orientation zone
-    "ra": 6.03, #radius of attraction zone
+    "ro": 9.0, #radius of orientation zone
+    "ra": 9.001, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.1, #should always be smaller than rr/dt
-    "sigma": 0.15, #strength of noise
-    "alpha": np.pi*250/180, #field of perception
-    "omega": np.pi*7.5/180, #max turning speed in radians per unit time
-    "L": 1.25*2*np.sqrt(N), # twice times the diameter of 100% efficiently packed disks. Increased by 10% to provide more margin for error.
+    "v0": 0.4, # 25 should always be smaller than rr/dt
+    "sigma": 0.1, #strength of noise
+    "alpha": np.pi*230/180, #field of perception
+    "omega": np.pi*6/180, #max turning speed in radians per unit time
+    "L": 190,
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3
 }
 
-newF = '26jan15'
+newF = '26jan21'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

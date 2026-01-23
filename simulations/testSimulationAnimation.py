@@ -39,31 +39,31 @@ def randomPositions():
     posAngs = np.random.uniform(-np.pi, np.pi, size = N).astype(np.float16) #precision up to 10^(-5)
     r1 = params['ro']
     r2 = np.sqrt(r1**2+N/2)
-    posRads = np.random.uniform(r1, 1.2*r2, size = N).astype(np.float16)
+    posRads = np.random.uniform(r1, 1.6*r2, size = N).astype(np.float16)
     iPos = np.full((N, 2), 0.5*Ly)
     iPos[:,0] += posRads*np.cos(posAngs)
     iPos[:,1] += posRads*np.sin(posAngs)
     return iPos
 
-N, iterations = 2000, 20000 #use N 4500
+N, iterations = 4000, 20000 #use N 4500
 boundaryDynamics = False 
 if boundaryDynamics:
     Lx = 40*2
     packing = 0.8
     Ly = np.pi*N*packing/Lx
 else:
-    Lx = 100
-    Ly = 100
+    Lx = 190
+    Ly = 190
 
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 7.0, #radius of orientation zone
-    "ra": 7.001, # 7 radius of attraction zone
+    "ro": 9.0, #radius of orientation zone
+    "ra": 9.001, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.1, # 25 should always be smaller than rr/dt
+    "v0": 0.4, # 25 should always be smaller than rr/dt
     "sigma": 0.1, #strength of noise
-    "alpha": np.pi*220/180, #field of perception
-    "omega": np.pi*8/180, #max turning speed in radians per unit time
+    "alpha": np.pi*230/180, #field of perception
+    "omega": np.pi*6/180, #max turning speed in radians per unit time
     "Lx": Lx, #
     "Ly": Ly,
     "N": N,
@@ -74,6 +74,66 @@ params = {
     "seed": 21,
     "noShapes": True
 }
+
+# params = {
+#     "rr": 1.0, #radius of repulsion zone
+#     "ro": 7.0, #radius of orientation zone
+#     "ra": 7.002, # 7 radius of attraction zone
+#     "dt": 1.0,
+#     "v0": 0.3, # 25 should always be smaller than rr/dt
+#     "sigma": 0.1, #strength of noise
+#     "alpha": np.pi*300/180, #field of perception
+#     "omega": np.pi*6/180, #max turning speed in radians per unit time
+#     "Lx": Lx, #
+#     "Ly": Ly,
+#     "N": N,
+#     "iterations": iterations,
+#     "alphaParameter": 0.3,
+#     "boundaryDynamics": boundaryDynamics,
+#     "guidePortionFromLast": 9.7, #guide fish if they are less than this value above the most bottom fish
+#     "seed": 21,
+#     "noShapes": True
+# }
+
+# params = {
+#     "rr": 1.0, #radius of repulsion zone
+#     "ro": 7.0, #radius of orientation zone
+#     "ra": 7.001, # 7 radius of attraction zone
+#     "dt": 1.0,
+#     "v0": 0.2, # 25 should always be smaller than rr/dt
+#     "sigma": 0.01, #strength of noise
+#     "alpha": np.pi*300/180, #field of perception
+#     "omega": np.pi*6/180, #max turning speed in radians per unit time
+#     "Lx": Lx, #
+#     "Ly": Ly,
+#     "N": N,
+#     "iterations": iterations,
+#     "alphaParameter": 0.3,
+#     "boundaryDynamics": boundaryDynamics,
+#     "guidePortionFromLast": 9.7, #guide fish if they are less than this value above the most bottom fish
+#     "seed": 21,
+#     "noShapes": True
+# }
+
+# params = {
+#     "rr": 1.0, #radius of repulsion zone
+#     "ro": 7.0, #radius of orientation zone
+#     "ra": 7.001, # 7 radius of attraction zone
+#     "dt": 1.0,
+#     "v0": 0.1, # 25 should always be smaller than rr/dt
+#     "sigma": 0.1, #strength of noise
+#     "alpha": np.pi*300/180, #field of perception
+#     "omega": np.pi*8/180, #max turning speed in radians per unit time
+#     "Lx": Lx, #
+#     "Ly": Ly,
+#     "N": N,
+#     "iterations": iterations,
+#     "alphaParameter": 0.3,
+#     "boundaryDynamics": boundaryDynamics,
+#     "guidePortionFromLast": 9.7, #guide fish if they are less than this value above the most bottom fish
+#     "seed": 21,
+#     "noShapes": True
+# }
 fishObject = 'quiver'
 print(f'{Lx}, {Ly}')
 
