@@ -263,6 +263,10 @@ def fitPowerLawNew(x, y, params, func = 'powerLaw', diffBy = 'linear'):
         boundsToGive = ([-np.inf, -np.inf], np.inf)
     elif func == 'positiveCoefPowerLaw':
         boundsToGive = ([0, -np.inf], np.inf)
+    # elif func == 'fixedPowerLaw':
+    #     boundsToGive = ([ -np.inf], [np.inf]) #only c is variable
+    #     params = [params[0]] #only c is variable
+    # need to implement passing the fixed power using maybe **kwargs
     result = least_squares(residualsPowerLaw, x0 = params, bounds = boundsToGive, args = (x, y, func, diffBy), method='trf')
     return result.x, result.cost
 
