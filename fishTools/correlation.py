@@ -223,18 +223,26 @@ def normalizedDispersionWelch_core(x, samplingRate = 1, nSegments = 8, nperseg =
     segments = getSegmentsForWelch(x, nSegments, nperseg, overlapFraction, window)
 
     outputs = []
+
+    # normFactors = []
     for seg in segments:
         fftSeg = sfft.fft(seg)
         power = np.abs(fftSeg)**2
 
         norm_factor = np.sum(np.abs(seg)**2) # Normalize by power at lag zero (i.e., segment energy)
-        power /= norm_factor  # <- per-segment normalization
+        # normFactors.append(norm_factor)
+        if normalizeBy is not None:
+            power /= norm_factor  # <- per-segment normalization
         outputs.append(power)
 
     outputs = np.array(outputs)
     P_avg = np.mean(outputs, axis=0)
     P_avg_shifted = sfft.fftshift(P_avg)
     P_avg_shifted_normalized = normalizeDispersion(P_avg_shifted, normalizeBy)
+
+    # if normalizeBy is None: # the normalizeDispersion function does nothing in this case, so we reverse the normalization here.
+    #     averageNormFactor = np.mean(normFactors)
+    #     P_avg_shifted_normalized *= averageNormFactor
 
     P_std = np.std(outputs.real, axis=0)
     P_std_shifted = sfft.fftshift(P_std)
