@@ -70,9 +70,9 @@ class fishSimulationRect:
                 posAngs = np.random.uniform(-np.pi, np.pi, size = self.N).astype(np.float16) #precision up to 10^(-5)
 
                 #MILLING WITH SWARMING CORE AND AROUND 20K FISH
-                # r1 = self.ro/2
-                # r2 = np.sqrt(r1**2+self.N/4)
-                # posRads = np.random.uniform(r1, 1.2*r2, size = self.N).astype(np.float16)
+                r1 = self.ro/2
+                r2 = np.sqrt(r1**2+self.N/4)
+                posRads = np.random.uniform(r1, 1.2*r2, size = self.N).astype(np.float16)
 
                 #MILLING WITH SWARMING CORE AND AROUND 50K FISH
                 # r1 = 2*self.ro
@@ -80,9 +80,9 @@ class fishSimulationRect:
                 # posRads = np.random.uniform(r1, 1.2*r2, size = self.N).astype(np.float16)
 
                 #USE FOR MILLING WITH HOLE
-                r1 = self.ro
-                r2 = np.sqrt(r1**2+ self.N/2)
-                posRads = np.random.uniform(r1, 1.6*r2, size = self.N).astype(np.float16)
+                # r1 = self.ro
+                # r2 = np.sqrt(r1**2+ self.N/2)
+                # posRads = np.random.uniform(r1, 1.6*r2, size = self.N).astype(np.float16)
 
                 iPos = np.full((self.N, 2), 0.5*self.L)
                 iPos[:,0] += posRads*np.cos(posAngs)
@@ -227,15 +227,12 @@ class fishSimulationRect:
             #Update simulation state
             self.pos = pos
             self.orient = orient
-
-            if self.boundaryDynamics:
+ 
+            if not self.noShapes:
                 contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = guidePortion, alpha = self.alphaParameter)
                 if not checkUpperBoundary(contourPoints, self.Lx): # if boundary detection failed
                     print(f's{self.seed} iter{i}: upper boundary failed to be detected, trying alpha 0.1')
                     contourPoints, shapePercentage = getUpperBoundary(pos, self.Lx, margin = 7, alpha = 0.1)
-            elif not self.noShapes:
-                contourPoints = alphashape.alphashape(pos, alpha = self.alphaParameter) #of type shapely.Polygon
-                shapePercentage, _ = shapePercentageOrderParameter(contourPoints)
             else:
                 contourPoints = []
                 shapePercentage = 0.0

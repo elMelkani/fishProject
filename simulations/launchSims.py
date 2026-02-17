@@ -8,9 +8,9 @@ import pickle
 from multiprocessing import Pool
 import numpy as np
 import matplotlib.pyplot as plt
-from tqdm import tqdm
+# from tqdm import tqdm
 
-from simulationClass import fishSimulation
+# from simulationClass import fishSimulation
 from simulationRectilinearClass import fishSimulationRect
 import init_phycalc
 from fishSimulateFunctions import makerOrderParameterPlot
@@ -51,7 +51,7 @@ else:
     numRealizations = 12
     nProcesses = min(numRealizations, 25)
 
-N, iterations = 4000, 20000
+N, iterations = 20000, 20000
 print(f"N: {N} & iters: {iterations}")
 
 # params = {
@@ -71,20 +71,20 @@ print(f"N: {N} & iters: {iterations}")
 
 params = {
     "rr": 1.0, #radius of repulsion zone
-    "ro": 9.0, #radius of orientation zone
-    "ra": 9.001, # 7 radius of attraction zone
+    "ro": 6.0, #radius of orientation zone
+    "ra": 6.03, # 7 radius of attraction zone
     "dt": 1.0,
-    "v0": 0.4, # 25 should always be smaller than rr/dt
-    "sigma": 0.1, #strength of noise
-    "alpha": np.pi*230/180, #field of perception
-    "omega": np.pi*6/180, #max turning speed in radians per unit time
-    "L": 190,
+    "v0": 0.1, # 25 should always be smaller than rr/dt
+    "sigma": 0.3, #strength of noise
+    "alpha": np.pi*250/180, #field of perception
+    "omega": np.pi*20/180, #max turning speed in radians per unit time
+    "L": 300,
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3
 }
 
-newF = '26jan21'
+newF = '26feb13'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""

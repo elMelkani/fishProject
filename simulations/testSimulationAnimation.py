@@ -45,11 +45,11 @@ def randomPositions():
     iPos[:,1] += posRads*np.sin(posAngs)
     return iPos
 
-N, iterations = 4000, 20000 #use N 4500
-boundaryDynamics = False 
+N, iterations = 3000, 15000 #use N 4500
+boundaryDynamics = True 
 if boundaryDynamics:
-    Lx = 40*2
-    packing = 0.8
+    Lx = 150
+    packing = 1.5 # 0.8
     Ly = np.pi*N*packing/Lx
 else:
     Lx = 190
@@ -61,7 +61,7 @@ params = {
     "ra": 9.001, # 7 radius of attraction zone
     "dt": 1.0,
     "v0": 0.4, # 25 should always be smaller than rr/dt
-    "sigma": 0.1, #strength of noise
+    "sigma": 0.3, #strength of noise
     "alpha": np.pi*230/180, #field of perception
     "omega": np.pi*6/180, #max turning speed in radians per unit time
     "Lx": Lx, #
@@ -217,8 +217,10 @@ def animate(i):
         boundaryLine.set_ydata([guideValue, guideValue])
         animationTuple += (boundaryLine,)
 
-        plotShape.set_data(shape[:,0], shape[:,1])
-        animationTuple = animationTuple + (plotShape,)
+        if not params['noShapes']:
+
+            plotShape.set_data(shape[:,0], shape[:,1])
+            animationTuple = animationTuple + (plotShape,)
     
     elif not params['noShapes']:
         _, indexMax = shapePercentageOrderParameter(shape)

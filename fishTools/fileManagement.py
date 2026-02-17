@@ -62,6 +62,8 @@ def loadDictFromCSV(filePath:str) -> dict:
 #     return poss, orients, shapes
 
 def readSimulationPickle(filePath:str, endIter = np.inf) -> tuple:
+    if endIter == -1: #another way to specify that we want to read the whole file
+        endIter = np.inf
     data = []
     counter = 0
     with open(filePath, "rb") as f:
