@@ -23,7 +23,7 @@ ass = {v1 > 0, v0 > 0, Dx > 0, KK > 0, \[Gamma] > 0, \[Lambda]1 \[Element] Reals
 qy; bb; (*these are only symbols with no values but the context should not be private*)
 ratioOfAmplitudes; bulkDispersion; qySquaredHydro; qyNumerical;
 c0Solved; rAtZero; nAtZero; hSolved;
-boundaryDispersion; analyticalRoot;
+boundaryDispersion; om2InTermsOfOm1; analyticalRoot1; analyticalRoot2;
 
 Begin["`Private`"];
 
@@ -140,11 +140,23 @@ boundaryDispersion = Simplify[
 
 Clear[r1, n1, c1, substitutes];
 
+om2InTermsOfOm1 = -((I (KK (om1 - v0)^2 (om1^2 - om1 (v0 + \[Lambda]1) + 
+       v0 (v1 + \[Lambda]1)) + 
+    Dx v0 v1 (om1^2 + v0 \[Lambda]1 - 
+       om1 (v0 + 2 om1 v0 v1 \[Gamma]^2 + \[Lambda]1))))/(
+ v0 (-om1 + v0) v1 (-2 om1 + v0 + 
+    2 om1 v0 v1 \[Gamma]^2 + \[Lambda]1)));
+
 numerator = -v0 - \[Lambda]1 - Sqrt[v0^2 - 2 v0 \[Lambda]1 + 4 v0^2 v1 \[Gamma]^2 \[Lambda]1 + \[Lambda]1^2]
 denominator = 2 (-1 + v0 v1 \[Gamma]^2)
 
-om1 = numerator/denominator
-analyticalRoot = om1*qx;
+om1Value = numerator/denominator
+analyticalRoot1 = om1Value*qx;
+
+numerator = -v0 - \[Lambda]1 + Sqrt[v0^2 - 2 v0 \[Lambda]1 + 4 v0^2 v1 \[Gamma]^2 \[Lambda]1 + \[Lambda]1^2]
+
+om1Value = numerator/denominator
+analyticalRoot2 = om1Value*qx;
 
 End[];
 
