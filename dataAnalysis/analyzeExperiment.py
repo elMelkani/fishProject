@@ -70,9 +70,13 @@ def doAllAnalysis(shapeObject, whereToSave):
     figureSaver(*shapeObject.figDispersion(normalizeBy = 'area', type = 'welch'), f'{whereToSave}dispersion_welch_area') 
 
     ppQs = np.arange(2, modeMax, 1) #in intervals of 10
-    types = [{'typeName': 'naive', 'fractionToTake':0.5}, {'typeName': 'normalizedWelch', 'nSegments': 8}, {'typeName': 'welch', 'nSegments': 8}]
-    shapeObject.figDispersionSlices(whereToSave, normalizeBy = 'max', particularQs = ppQs, additionalTypes = types)
-    figureSaver(*shapeObject.figDispersionParams(), f'{whereToSave}dispersion_fits') 
+    whereToSaveDispersion = os.path.join(whereToSave, "dispersionSlices/")
+    createFolder(whereToSaveDispersion)
+    # types = [{'typeName': 'naive', 'fractionToTake':0.5}, {'typeName': 'normalizedWelch', 'nSegments': 8}, {'typeName': 'welch', 'nSegments': 8}]
+    # shapeObject.figDispersionSlicesNew(whereToSaveDispersion, normalizeBy = None, particularQs = ppQs, additionalTypes = types)
+    # figureSaver(*shapeObject.figDispersionParams(), f'{whereToSave}dispersion_fits') 
+
+    shapeObject.figDispersionSlicesNew(whereToSaveDispersion, normalizeBy = None, particularQs = ppQs)
 
     np.save(f'{whereToSave}analysis.npy', shapeObject.prepareAnalysisDict())
     print(f"Saved analysis data to {whereToSave}.")
@@ -112,7 +116,7 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
     np.save(f'{whereToSave}fit.npy', shapeObject.prepareFitDict())
     print(f"Saved fit data to {whereToSave}.")
 
-particular = {'Year': 2024, 'Month': "March", 'Day': 1, 'Number': 00, 'Version': 0}
+particular = {'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 13, 'Version': 1}
 doForAll = True # Set to False to only do the particular one
 mode = 'normalizedSingleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 whichContour = 'raw_contours' # Options: 'raw', 'backgrounded', 'raw_contours'
@@ -141,7 +145,7 @@ for ind, row in df.iterrows():
     shapeObject.characteristicString = f" [$\\langle r_0 \\rangle = {shapeObject.meanRadius * shapeObject.GSD:.2f}$ m, $T = {int(shapeObject.tSequence[-1])}$ s]"
     shapeObject.flockSpeed = 0.25# 0.25 m/s
     done = doAllAnalysis(shapeObject, whereToSave)
-    if done == 1:
+    if done == 1 and False:
         doFit(shapeObject, whereToSave, mode)
         pass
 

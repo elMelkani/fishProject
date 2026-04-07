@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
-import matplotlib
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 import pickle
@@ -16,21 +16,31 @@ import sys
 sys.path.append("/Volumes/Home Bartololab3/fishProject")
 
 import init_phycalc
+import fishTools.nicePlots as myPlotSpec
 from fishSimulateFunctions import normalizeAngle, getOrderParameters, shapePercentageOrderParameter
 from fishTools.fileManagement import REPO_PATH, loadDictFromCSV
-matplotlib.use('Agg')  # non-interactive backend
+mpl.use('Agg')  # non-interactive backend
 
 colPal = "hsv" # "hsv" or "icefire"
 cmap = sns.color_palette(colPal, as_cmap=True)
+# cmap = denis_cyc
 
-def circular_colormap(value):
-    # Normalize the value to the range [0, 1] with periodicity
-    normalized_value = (value + 2 * np.pi) % (2 * np.pi) / (2 * np.pi)
-    return cmap(normalized_value)
+# def circular_colormap(value):
+#     # Normalize the value to the range [0, 1] with periodicity
+#     normalized_value = (value + 2 * np.pi) % (2 * np.pi) / (2 * np.pi)
+#     return cmap(normalized_value)
 
-def colorFromAngle(angles, alpha=1.0):
-    colors = circular_colormap(normalizeAngle(angles))
-    return (*colors[:3], alpha)
+# def colorFromAngle(angles, alpha=1.0):
+#     colors = circular_colormap(normalizeAngle(angles))
+#     return (*colors[:3], alpha)
+
+def colorsFromAngles(thetas, alpha=1.0, cmap_name='denis_cyc'):
+    thetas = np.mod(thetas, 2*np.pi)
+    t = thetas / (2*np.pi)
+    cmap = mpl.colormaps[cmap_name]
+    colors = cmap(t)
+    colors[:, 3] = alpha
+    return colors
 
 def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showInteractionZones = True):
     L = float(params['L'])
@@ -55,13 +65,14 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     time_text = ax.text(0.02, 0.95, '', transform = ax.transAxes)
 
     if showShapes:
-        plotShape, = ax.plot([], [], 'r-', lw=2)
+        plotShape, = ax.plot([], [], 'k-', lw=2)
     if fishObject == "quiver":
         qv = ax.quiver(poss[startIter,:,0], poss[startIter,:,1], np.cos(orients[startIter,:]), np.sin(orients[startIter,:]), normalizeAngle(orients[startIter,:]), clim=[-np.pi, np.pi], cmap=cmap)
     elif fishObject == "rings":
         circAll=[]
+        colorsTemp = colorsFromAngles(orients[0,:], alpha=0.5)
         for j in range(N):
-            circ = plt.Circle((poss[startIter,j,0],poss[startIter,j,1]), rr/2, edgecolor = colorFromAngle(orients[0,j], alpha=0.5), linewidth=2, linestyle = 'solid', fill=False)
+            circ = plt.Circle((poss[startIter,j,0],poss[startIter,j,1]), rr/2, edgecolor = colorsTemp[j], linewidth=2, linestyle = 'solid', fill=False)
             circAll.append(ax.add_artist(circ))
     if showInteractionZones:
         N2 = 1
@@ -109,8 +120,9 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
             qv.set_UVC(cos, sin, normalizeAngle(orient))
             animationTuple = animationTuple + (qv,)
         elif fishObject == "rings":
+            colorsTemp = colorsFromAngles(orients[0,:], alpha=0.5)
             for j in range(N):
-                circAll[j].set_edgecolor(colorFromAngle(orient[j], alpha=0.5))
+                circAll[j].set_edgecolor(colorsTemp[j])
                 circAll[j].center = pos[j,0], pos[j,1]
             animationTuple = animationTuple + tuple(circAll)
         
@@ -133,11 +145,11 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
     # 30 frames per second and dpi = 300 is nice
     return 0
 
-newF = '26feb13'
-seeds = range(12) # 0 to 11
+newF = 'may14'
+# seeds = range(12) # 0 to 11
 # seeds = [2,3,4,5,6,7,8,9,10,11] # 2 to 11
 # seeds = [8,10]
-# seeds = [2]
+seeds = [2]
 
 runFolder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 fileNamePrefix = ""
@@ -151,7 +163,7 @@ params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 # if __name__ == '__main__':
 # for ind, row in df.iterrows():
 for seed in seeds:
-    endIter = 1000000000
+    endIter = 100
     # seed = int(row['seed'])
     if seed not in seeds:
         continue
@@ -183,4 +195,6 @@ for seed in seeds:
 
     polarizations, millings, shapePercentages = getOrderParameters(poss, orients, shapes)
 
-    makeVideo(fishObject = "quiver", kinematicInfo = True, showShapes = True, showInteractionZones = True)
+    myPlotSpec.create_cyclic_colormap(num_colors=256)
+
+    makeVideo(fishObject = "rings", kinematicInfo = False, showShapes = True, showInteractionZones = False)

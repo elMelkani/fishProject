@@ -298,10 +298,114 @@ def addManyPlots(ax, labels, xs, ys, **kwargs):
         else:
             plotLabel = None  # no label
         if plotKind == 'plot':
-            ax.plot(xs[i], ys[i], color = colorPalette[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1) 
+            ax.plot(xs[i], ys[i], color = colorPalette[colorCounter % len(colorPalette)], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1) 
         elif plotKind == 'scatter':
-            ax.scatter(xs[i], ys[i], color = colorPalette[colorCounter], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1)
+            ax.scatter(xs[i], ys[i], color = colorPalette[colorCounter % len(colorPalette)], label = plotLabel, linestyle = linestyle, alpha = alpha, zorder=-1)
 
 # colors = plt.cm.tab10.colors
 # colors = ['#a6cee3','#1f78b4','#b2df8a','#33a02c','#fb9a99','#e31a1c','#fdbf6f','#ff7f00','#cab2d6','#6a3d9a','#ffff99','#b15928']
 # colorsHUSL = sns.color_palette("husl", 20)
+
+from fishTools.correlation import getCommonInterpolation
+from scipy.interpolate import interp1d
+from fishTools.correlation import getCommonInterpolation
+from scipy.interpolate import interp1d
+
+def plotPower(axis, infoDict, dataSpec, minSeries = 39, **kwargs):
+    """
+    Plots power spectra from infoDict on given axis.
+    dataSpec: dictionary with specifications for data processing
+        Possible keys:
+            'yCutoff': float, cutoff value for y-axis (amplitude) in pixels (original data)
+            'scaleToMeters': bool, whether to scale amplitudes to meters
+            'qCutoff': float, cutoff value for x-axis (mode number / radius) in 1/meters
+            'plotInWavenumbers'
+            'shiftVertically': bool, whether to shift curves vertically to make them lie on top of each other
+            'fitPowerLaw': bool, whether to fit a power law to the averaged data
+    kwargs: Gets passed to addManyPlots for further customization
+    """
+
+    gsds = np.array(infoDict['gsds'])
+    radiiInMeters = gsds * np.array(infoDict['meanRadius'])
+    totalAmps = [corrs[2:,0].real for corrs in infoDict['correlations']]
+    totalModeNumbers = [np.arange(2, amps.shape[0] + 2) for amps in totalAmps] #inhomogeneous lengths
+    strings = np.array(infoDict['strings']) 
+
+    dataToGiveBack = {}
+
+    for k, val in dataSpec.items():
+        if k == "yCutoff":
+            cutoff = val
+            for j, amps in enumerate(totalAmps):
+                for i in range(len(amps)):
+                    if amps[i] < cutoff: # signal less than half a pixel
+                        totalAmps[j] = amps[:i]
+                        totalModeNumbers[j] = totalModeNumbers[j][:i]
+                        break
+        elif k == 'scaleToMeters' and val: # scales amplitudes to meters.
+            for j in range(len(totalAmps)):
+                totalAmps[j] = totalAmps[j]*gsds[j]**2
+        elif k == 'qCutoff':
+            qCutoff = val # typically 2*pi for wavelengths of double the fish size and fish size being 50 cm.
+            for j, amps in enumerate(totalAmps):
+                maxModeNumber = int(np.ceil(qCutoff * radiiInMeters[j]))
+                if maxModeNumber > len(amps):
+                    continue
+                else:
+                    i = maxModeNumber - 1 # mode numbers start at 2; include the maxModeNumber
+                    totalAmps[j] = amps[:i]
+                    totalModeNumbers[j] = totalModeNumbers[j][:i]
+            pass
+        elif (k == 'plotInWavenumbers' and val) and not (k == 'shiftVertically' and val):
+            x_list = []
+            y_list = []
+            for ind, string in enumerate(strings):
+                xs = totalModeNumbers[ind]/radiiInMeters[ind]
+                x_list.append(xs)
+            totalModeNumbers = x_list ####################.    IMPORTANT: changing totalModeNumbers to x_list here
+        elif k == 'shiftVertically' and val:
+            x_list = []
+            y_list = []
+            for ind, string in enumerate(strings):
+                xs = totalModeNumbers[ind]/radiiInMeters[ind]
+                f = interp1d(xs, totalAmps[ind], kind='linear')  # or kind='cubic' for smooth curves
+                y_at_1 = f(1.0)
+                ys = totalAmps[ind]/y_at_1 # first do naive shift
+                ys = totalAmps[ind]
+                x_list.append(xs)
+                y_list.append(ys)
+
+            numPoints = 500
+            xCommon, Y = getCommonInterpolation(x_list, y_list, numPoints = numPoints, minSeries = 1)
+            mean_y = np.nanmean(Y, axis=0) # mean of everything
+            iterFn = interp1d(xCommon, mean_y, kind = 'linear', bounds_error=False, fill_value = np.nan)
+
+            scales = []
+            for xs, ys in zip(x_list, y_list):
+                logy = np.log(ys)
+
+                y_ref = iterFn(xs) # to compare with and rescale towards
+                logy_ref = np.log(y_ref)
+
+                # Optimal multiplicative factor
+                log_alpha = np.mean(logy_ref - logy)
+                alpha = np.exp(log_alpha)
+
+                scales.append(alpha)
+
+            # Now rescale your curves
+            totalModeNumbers = x_list ####################.    IMPORTANT: changing totalModeNumbers to x_list here
+            totalAmps = [alpha * ys for ys, alpha in zip(y_list, scales)]
+        elif k == 'fitPowerLaw' and val:
+            numPoints = 500
+            xCommon, Y = getCommonInterpolation(totalModeNumbers, totalAmps, numPoints = numPoints, minSeries = minSeries)
+            mean_y = np.nanmean(Y, axis=0)
+            std_y = np.nanstd(Y, axis=0)
+            dataToGiveBack['xCommon'] = xCommon
+            dataToGiveBack['mean_y'] = mean_y
+            dataToGiveBack['std_y'] = std_y
+    
+    addManyPlots(axis, strings, totalModeNumbers, totalAmps, **kwargs)
+    axis.set_xscale('log')
+    axis.set_yscale('log')
+    return axis, dataToGiveBack

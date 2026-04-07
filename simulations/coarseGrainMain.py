@@ -40,7 +40,7 @@ else:
     numRealizations = 12
     nProcesses = min(numRealizations, 25)
 
-newF = '26jan21'
+newF = 'may14_26mar27'
 folder = Path(REPO_PATH) / "simulations" / "saves" / newF
 params = loadDictFromCSV(f"{folder}/params.csv")
 df = pd.read_csv(f'{folder}/analysesManual.csv', sep=',')
@@ -48,7 +48,7 @@ fileNamePrefix = ""
 
 coarseGrainingSpecification = {
     'sigma': 6.0,
-    'N_grid': 100, # 200 for 20k fish with 282 size; 25jan19 has 190 L so let's do 100
+    'N_grid': 200, # 200 for 20k fish with 282 size; 25jan19 has 190 L so let's do 100
     'densityThreshold': 1e-4,
     'normalizationThreshold': 0.15
 }

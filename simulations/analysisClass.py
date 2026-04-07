@@ -663,6 +663,47 @@ class shapeAnalysis:
             counter += r*c
         self.dispersionFitParams = params
 
+    def figDispersionSlicesNew(self, path, normalizeBy = None, particularQs = []):
+        dispersionSliceFormula = r"$\langle|h(q,\omega)|^2\rangle$" 
+        xLabel = r"Frequency $\omega$ (Hz)" if self.returnType() == 'experiment' else r"Frequency $\omega$ (iteration inverse)" #TODO: Check if this is off by a factor of 2pi
+
+        if self.returnType() == 'experiment':
+            deltaQs = self.hQs
+        else:
+            deltaQs = np.conj(self.hQs) 
+
+        nSegments = 8
+        (dispersion, frequenciesSorted) = dispersionCalculationWelch(deltaQs, samplingRate = 1/self.dt, normalizeBy = normalizeBy, segment = nSegments, overlapFraction = 0.5)
+
+        nSegments2 = 2
+        (dispersion2, frequenciesSorted2) = dispersionCalculationWelch(deltaQs, samplingRate = 1/self.dt, normalizeBy = normalizeBy, segment = nSegments2, overlapFraction = 0.5)
+
+        plotTitle = f"Dispersion slice {dispersionSliceFormula} for {self.characteristicString}"
+
+        for modeNumber in particularQs:
+            fig, ax = plt.subplots(constrained_layout=True, figsize=(8,8))
+            fig.suptitle(plotTitle)
+            plotOptions = {
+                'title': f"Mode no. {modeNumber}",
+                'xlabel': xLabel,
+                'ylabel': dispersionSliceFormula,
+                'label': f'Welch with {nSegments} segments'
+            }
+            ax, startPoint, endPoint = plotDispersionSlice(ax, dispersion[:, modeNumber], 2*np.pi*frequenciesSorted, plotstyle = 'r-', **plotOptions)
+
+            plotOptions = {
+                'title': f"Mode no. {modeNumber}",
+                'xlabel': xLabel,
+                'ylabel': dispersionSliceFormula,
+                'label': f'Welch with {nSegments2} segments'
+            }
+            ax, startPoint, endPoint = plotDispersionSlice(ax, dispersion2[:, modeNumber], 2*np.pi*frequenciesSorted2, plotstyle = 'g-', **plotOptions)
+
+            ax.set_yscale('log')
+            ax.legend()
+            plt.savefig(f'{path}dispersion_mode_{modeNumber}')
+            plt.close()
+
     def figDispersionParams(self):
         eqn = r"$\sim 1/(|\omega - \omega_0|^{{m}} + \gamma^{{m}})$"
         fig, axes = plt.subplots(1, 3, constrained_layout = True, figsize = (6*3,6))
