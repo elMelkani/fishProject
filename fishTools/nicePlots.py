@@ -305,6 +305,11 @@ def setPlotTalk():
         "ytick.major.size": 7,
         "xtick.minor.size": 5,
         # "ytick.minor.size": 0,
-        "ytick.minor.left": False
+        "ytick.minor.left": False,
+
+        "xtick.major.width": 1.0,
+        "ytick.major.width": 1.0,
+        "xtick.minor.width": 1.0,
+        "ytick.minor.width": 1.0
     }
 )

@@ -2,16 +2,29 @@ from scipy.optimize import root
 import numpy as np
 import matplotlib.pyplot as plt
 
-def getParamsString(*params):
+#TODO: Vectorize many of the functions.
+
+#### --------------------------- main theory functions
+
+def getParamsString(*params: tuple) -> str:
+    """
+    To display the model parameters
+    """
     return f'|$v_0={params[0]:.2f}|\lambda_1={params[1]:.2f}| v_1={params[2]:.2f}| D={params[3]:.2f}| K={params[4]:.2f}| \gamma={params[5]:.2f}| \Delta={params[6]:.2f}|$'
 
 def branchPoints(qx, *params):
+    """
+    Calculate the branch points, i.e., longitudinal bulk modes, for the given parameters.
+    """
     v0, lambda1, v1, dd, kk, gamma, Delta = params
     branchPoint1 = v0*qx - 1j*dd*(qx**2)
     branchPoint2 = lambda1*qx - 1j*kk*(qx**2)
     return branchPoint1, branchPoint2
 
 def kappa(qx, omega, *params):
+    """
+    Get qy as function of qx and omega --- with the correct sign of the square root.
+    """
     v0, lambda1, v1, dd, kk, _, _ = params
     branchPoint1, branchPoint2 = branchPoints(qx, *params)
     kappaSquared = (omega - branchPoint1)*(omega-branchPoint2)/(v0*v1-1j*kk*(omega - branchPoint1))
@@ -21,6 +34,9 @@ def kappa(qx, omega, *params):
     return kappaValue
 
 def kappaTilda(qx, omega, *params):
+    """
+    Get qy(-qx, -omega) as function of qx and omega --- with the correct sign of the square root.
+    """
     v0, lambda1, v1, dd, kk, _, _ = params
     branchPoint1, branchPoint2 = branchPoints(qx, *params)
     kappaTildaSquared = (-omega + np.conj(branchPoint1))*(-omega + np.conj(branchPoint2))/(v0*v1-1j*kk*(-omega + np.conj(branchPoint1)))
@@ -30,6 +46,10 @@ def kappaTilda(qx, omega, *params):
     return kappaTildaValue
 
 def omegaBulk(qx, kappa, *params, selection = None):
+    """
+    Get omega as function of qx and kappa --- with the correct branch selection.
+    Used to get omega as we traverse along branch cuts (increasing kappa) in the complex plane.
+    """
     v0, lambda1, v1, dd, kk, _, _ = params
     branchPoint1, branchPoint2 = branchPoints(qx, *params)
     a = 1
@@ -49,6 +69,9 @@ def omegaBulk(qx, kappa, *params, selection = None):
         return roots
 
 def checkQuadDamping(*params):
+    """
+    Check if the surface mode is quadratically damped which happens when determinant is positive.
+    """
     v0, lambda1, v1, dd, kk, gamma, Delta = params
     aa = gamma*np.sqrt(v0*v1)
     det = (v0 + lambda1)**2 - 4*v0*lambda1*(1-aa**2)
@@ -57,6 +80,9 @@ def checkQuadDamping(*params):
     return det
 
 def dispersionRelation(qx, omega, *params):
+    """
+    Puts the value of qx and omega into the dispersion relation --- we get zero if omega is a surface mode.
+    """
     v0, lambda1, v1, dd, kk, gamma, Delta = params
     
     kappaValue = kappa(qx, omega, *params)
@@ -69,12 +95,21 @@ def dispersionRelation(qx, omega, *params):
     return (gamma*omega + fraction*kappaValue)
 
 def dispersionRelationWrapped(omegaWrapped, *params2): # note omega comes first here
+    """
+    Wrap the dispersion relation so that it can be used by root finding algorithms that only take real inputs and outputs. 
+    We will input the real and imaginary parts of omega as a list, and output the real and imaginary parts of the dispersion relation as a list.
+    """
     params = params2[1:]
     qx = params2[0]
     result = dispersionRelation(qx, omegaWrapped[0] + 1j*omegaWrapped[1], *params)
     return [np.real(result), np.imag(result)] 
 
 def analyticalRoot(qx, *params):
+    # not used currently.
+    """
+    The analytically solved roots at order q. 
+    If the determinant is negative, only one of these roots is valid (the one with negative imaginary part).
+    """
     v0, lambda1, v1, dd, kk, gamma, Delta = params
     aa = gamma*np.sqrt(v0*v1)
     sqrtPart = np.sqrt((v0 - lambda1)**2 + 4*v0*lambda1*aa*aa + 0*1j)
@@ -84,6 +119,10 @@ def analyticalRoot(qx, *params):
     return guess1, guess2
 
 def getRoot(qx, *params):
+    """
+    Solve for the surface mode (root of dispersion relation).
+    If quad damping, we still typically get only one solution. We have to try both the guesses to check which one is a good starting point for the root finding algorithm.
+    """
     v0, lambda1, v1, dd, kk, gamma, Delta = params
     params2 = np.insert(params, 0, qx, axis=0)
 
@@ -113,6 +152,9 @@ def getRoot(qx, *params):
     return rootValue
 
 def realSpectraAtPoint(qx, omega, *params):
+    """
+    Get S(q, omega) at a specific point with omega real.
+    """
     v0, lambda1, v1, dd, kk, gamma, Delta = params
     kappaValue = kappa(qx, omega, *params)
     branchPoint1, branchPoint2 = branchPoints(qx, *params)
@@ -123,6 +165,10 @@ def realSpectraAtPoint(qx, omega, *params):
     return noisePart*chiSquared
 
 def spectralDensity(qx, arg, *params, selection = None):
+    """
+    Get the analytically continued S(q, omega) either as a function of omega or as a function of kappa along with a specification of the branch.
+    The latter is useful when traversing the branch-cut.
+    """
 
     if selection == 'kappaRight':
         kappaValue = arg
@@ -154,6 +200,11 @@ def spectralDensity(qx, arg, *params, selection = None):
     return kappaValue, omega, noisePart*chi*chiTilda
 
 def branchDiscontinuity(qx, kappaValue, *params, selection = None):
+    """
+    Get S(q, omega, kappa(omega)) - S(q, omega, -kappa(omega)) as a function of positive kappa.
+    This discontinuity across the branch cut is what we integrate to get the contribution of the branch cut to the power. 
+    We can specify which branch cut by specifying the branch selection in the omegaBulk function.
+    """
 
     if kappaValue < 0:
         raise ValueError('Supply positive kappa')
@@ -183,34 +234,12 @@ def branchDiscontinuity(qx, kappaValue, *params, selection = None):
 
     return kappaValue, omega, fullDisc
 
-# different ways to approximate
-
-def fakeOmegaBulkQ(qx, kappa, *params):
-    v0, lambda1, v1, dd, kk, _, _ = params
-    theta = np.arctan2(2*kappa*np.sqrt(v0*v1), (qx*(v0-lambda1)))
-    const = (v0 + lambda1)*qx/2
-    omega = const + (v0 - lambda1)*qx/(2*np.cos(theta))
-    return omega
-
-def branchDiscontinuityQ(qx, kappaValue, *params, ddZero = False):
-
-    v0, lambda1, v1, dd, kk, gamma, Delta = params
-    if ddZero:
-        dd = 0
-    r1 = kappaValue/qx
-    theta = np.arctan2(2*r1*np.sqrt(v0*v1), (v0-lambda1))
-    const = (v0 + lambda1)/2
-    om1 = const + (v0 - lambda1)/(2*np.cos(theta))
-
-    overallFactor = Delta*v0/(v1*kk*qx**4)
-    denom1 = (r1 + gamma*om1)**2
-    denom2 = (om1 - v0)*(1 + r1**2) + dd*(om1 - lambda1)/kk
-
-    fullDisc = -r1*overallFactor/(denom1*denom2)
-
-    return kappaValue, om1*qx, fullDisc
+#### --------------------------- helper functions for calculations and plotting
 
 def theoreticalSpectraReal(qs, oms, *params):
+    """
+    When omega is real.
+    """
     results = np.zeros((len(qs), len(oms)))
     for i, qx in enumerate(qs):
         for j, om in enumerate(oms):
@@ -218,6 +247,9 @@ def theoreticalSpectraReal(qs, oms, *params):
     return results
 
 def theoreticalSpectraGeneral(qs, oms, *params):
+    """
+    When omega is complex.
+    """
     results = np.zeros((len(qs), len(oms))).astype(complex)
     for i, qx in enumerate(qs):
         for j, om in enumerate(oms):
@@ -225,11 +257,20 @@ def theoreticalSpectraGeneral(qs, oms, *params):
             results[i, j] = temp
     return results
 
-def integratePath(zs, fzs, uniformStraight = False):
+def integratePath(zs, fzs, uniformStraight = False, nansum = False):
+    """
+    Integrate f(z) along a path in the complex plane defined by zs.
+    zs and fzs should have the same length.
+    If uniformStraight is True, we assume that the path is a straight line and that the function values are uniformly spaced along the path, so we can just multiply the average function value by the length of the path.
+    If nansum is True, we use np.nansum instead of np.sum to ignore any NaN values in the function values.
+    """
     if len(zs) != len(fzs):
         raise ValueError("zs and fzs must have the same length")
     if uniformStraight:
-        return (zs[1] - zs[0])*np.sum(fzs)
+        if nansum:
+            return (zs[1] - zs[0])*np.nansum(fzs)
+        else:
+            return (zs[1] - zs[0])*np.sum(fzs)
     totalSum = 0
     N = len(zs)
     for n in range(N-1):
@@ -239,6 +280,15 @@ def integratePath(zs, fzs, uniformStraight = False):
     return totalSum
 
 def calculateStuff(qx, *params, kValSamples = 1000, kValRangeFactor = 10, omegaSamples = 2000, omegaRangeFactors = [3, 8], residueSamples = 1000, residueFactor = 0.001):
+    """
+    Calculate all the relevant information for a given set of parameters and a given qx that we will need for plotting and analysis in the characterize function.
+    kValSamples: How many kappa values to sample along the branch cut.
+    kValRangeFactor: How far along the branch cut to sample in terms of kappa (we sample from 0.0001*qx to kValRangeFactor*qx).
+    omegaSamples: How many omega values to sample along the real line for the spectral density.
+    omegaRangeFactors: How far along the real line to sample for the spectral density in terms of the branch points (we sample from omegaRangeFactors[0]*Re@bp2 to omegaRangeFactors[1]*Re@bp1).
+    residueSamples: How many omega values to sample around the root to get the residue contribution to the spectral density.
+    residueFactor: How far from the root to sample for the residue contribution in terms of qx (we sample from root + residueFactor*qx*exp(-1j*theta) where theta goes from 0 to 2*pi).
+    """
 
     result = {}
 
@@ -286,6 +336,10 @@ def calculateStuff(qx, *params, kValSamples = 1000, kValRangeFactor = 10, omegaS
     return result
 
 def addTimeInformation(rD, tSequence):
+    """
+    Given a result dictionary from calculateStuff, and a sequence of time values, we can calculate the contribution of each feature (branch cuts and residue) to the time-dependent correlation function by integrating the spectral density along the appropriate paths in the complex plane. 
+    We add this information to the result dictionary and return it.
+    """
     signals = []
     omegaValues = [rD['omsLeft'], rD['omsRight'], rD['omsResidue'], rD['omegasLine']]
     fValues = [-rD['discsLeft'], -rD['discsRight'], rD['spectraResidue'], rD['spectralDensity']]
@@ -311,7 +365,12 @@ def addTimeInformation(rD, tSequence):
 plotColors = ['#2b83ba', '#008837', '#7b3294', '#d7191c']
 plotLabels = ['Left branch', 'Right branch', 'Surface root', 'Full power']
 
+# from matplotlib.projections.polar import PolarAxes
+
 def characterize(qx, *params, **kwargs):
+    """
+    Calculate stuff and display plots. Everything in frequency space. No time fourier transforms yet.
+    """
 
     cs, labels = plotColors, plotLabels
     
@@ -319,7 +378,7 @@ def characterize(qx, *params, **kwargs):
     gs = fig.add_gridspec(2, 3)
     ax1 = fig.add_subplot(gs[0, 0])  
     ax2 = fig.add_subplot(gs[1, 0], sharex=ax1)  
-    ax3 = fig.add_subplot(gs[:, 1], projection='polar') 
+    ax3= fig.add_subplot(gs[:, 1], projection='polar') 
     ax4 = fig.add_subplot(gs[0, 2]) 
     ax5 = fig.add_subplot(gs[1, 2], sharex=ax4) 
 
@@ -386,3 +445,30 @@ def characterize(qx, *params, **kwargs):
     fig.suptitle(f'{getParamsString(*params)}')
     plt.tight_layout()
     return fig, rD
+
+#### --------------------------- different ways to approximate
+
+def fakeOmegaBulkQ(qx, kappa, *params):
+    v0, lambda1, v1, dd, kk, _, _ = params
+    theta = np.arctan2(2*kappa*np.sqrt(v0*v1), (qx*(v0-lambda1)))
+    const = (v0 + lambda1)*qx/2
+    omega = const + (v0 - lambda1)*qx/(2*np.cos(theta))
+    return omega
+
+def branchDiscontinuityQ(qx, kappaValue, *params, ddZero = False):
+
+    v0, lambda1, v1, dd, kk, gamma, Delta = params
+    if ddZero:
+        dd = 0
+    r1 = kappaValue/qx
+    theta = np.arctan2(2*r1*np.sqrt(v0*v1), (v0-lambda1))
+    const = (v0 + lambda1)/2
+    om1 = const + (v0 - lambda1)/(2*np.cos(theta))
+
+    overallFactor = Delta*v0/(v1*kk*qx**4)
+    denom1 = (r1 + gamma*om1)**2
+    denom2 = (om1 - v0)*(1 + r1**2) + dd*(om1 - lambda1)/kk
+
+    fullDisc = -r1*overallFactor/(denom1*denom2)
+
+    return kappaValue, om1*qx, fullDisc

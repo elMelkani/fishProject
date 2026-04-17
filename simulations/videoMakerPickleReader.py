@@ -35,7 +35,7 @@ cmap = sns.color_palette(colPal, as_cmap=True)
 #     return (*colors[:3], alpha)
 
 def colorsFromAngles(thetas, alpha=1.0, cmap_name='denis_cyc'):
-    thetas = np.mod(thetas, 2*np.pi)
+    thetas = np.mod(thetas + np.pi, 2*np.pi)
     t = thetas / (2*np.pi)
     cmap = mpl.colormaps[cmap_name]
     colors = cmap(t)
@@ -120,7 +120,7 @@ def makeVideo(fishObject = None, kinematicInfo = False, showShapes = True, showI
             qv.set_UVC(cos, sin, normalizeAngle(orient))
             animationTuple = animationTuple + (qv,)
         elif fishObject == "rings":
-            colorsTemp = colorsFromAngles(orients[0,:], alpha=0.5)
+            colorsTemp = colorsFromAngles(orient, alpha=0.5)
             for j in range(N):
                 circAll[j].set_edgecolor(colorsTemp[j])
                 circAll[j].center = pos[j,0], pos[j,1]
@@ -163,7 +163,7 @@ params = loadDictFromCSV(f"{runFolder}{fileNamePrefix}params.csv")
 # if __name__ == '__main__':
 # for ind, row in df.iterrows():
 for seed in seeds:
-    endIter = 100
+    endIter = 200000000
     # seed = int(row['seed'])
     if seed not in seeds:
         continue

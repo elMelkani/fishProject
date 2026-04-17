@@ -308,8 +308,6 @@ def addManyPlots(ax, labels, xs, ys, **kwargs):
 
 from fishTools.correlation import getCommonInterpolation
 from scipy.interpolate import interp1d
-from fishTools.correlation import getCommonInterpolation
-from scipy.interpolate import interp1d
 
 def plotPower(axis, infoDict, dataSpec, minSeries = 39, **kwargs):
     """

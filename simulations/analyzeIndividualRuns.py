@@ -22,10 +22,10 @@ colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
 
 ####CHANGE THESE:
 runType = 'saves' # Options: 'saves' and 'savesRect'
-newF = 'may14'
+newF = '26Jan19'
 seeds = np.arange(12) # 0 to 11
 # seeds = np.arange(8, 12)
-# seeds = np.array([3])
+# seeds = np.array([7])
 mode = 'normalizedSingleExp'
 
 def makeNiceRoundShapeObject(shapes, speed, modeMax):
@@ -189,7 +189,7 @@ for seed in seeds:
 
         shapes = shapes[startIter:finalIter]
         if runType == 'saves':
-            modeMin, modeMax = 2, 120
+            modeMin, modeMax = 2, 180
             shapeObject = makeNiceRoundShapeObject(shapes, float(params['v0']), modeMax)
         elif runType == 'savesRect':
             shapeObject = makeNiceFlatShapeObject(poss, shapes, float(params['Lx']), float(params['v0']))
