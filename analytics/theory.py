@@ -367,6 +367,15 @@ plotLabels = ['Left branch', 'Right branch', 'Surface root', 'Full power']
 
 # from matplotlib.projections.polar import PolarAxes
 
+def spectralDensityPlot(ax, rD):
+    ax.plot(rD['omegasLine'], rD['spectralDensity'], color = plotColors[3])
+    ax.axvline(x = rD['bp1'].real, linestyle = '--', color = 'gray')
+    ax.axvline(x = rD['bp2'].real, linestyle = '--', color = 'gray')
+    ax.set_yscale('log')
+    ax.set_ylabel('$S_q(\omega)$')
+    ax.set_xlabel('Re@$\omega$')
+    pass
+
 def characterize(qx, *params, **kwargs):
     """
     Calculate stuff and display plots. Everything in frequency space. No time fourier transforms yet.
