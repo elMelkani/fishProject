@@ -108,8 +108,8 @@ class CoarseGrainer:
             # Normalize polarization by density
             rho2 = np.array(rho[t])
             rho2[rho2 < densityThreshold] = np.nan
-            p[t, :, :, 0] = p[t, :, :, 0] / rho2
-            p[t, :, :, 1] = p[t, :, :, 1] / rho2
+            p[t, :, :, 0] = p[t, :, :, 0] / rho2 # need to do this to avoid divide by zero errors
+            p[t, :, :, 1] = p[t, :, :, 1] / rho2 # need to do this to avoid divide by zero errors
 
             #Normalize density near edges
             if normalizationThreshold is not None:
@@ -147,13 +147,14 @@ class CoarseGrainer:
     def save_results(self, output_folder):
         dict = {
             'specification': 
-            """params is a dictionary containing simulation parameters. One of the parameters is v0 such that the velocity field is v0 times the polarization field.
-            coarseGrainingSpecification is a dictionary containing the coarse graining parameters used. It contains 'sigma' (the standard deviation of the Gaussian kernel used for coarse-graining) and 'N_grid' (the number of grid points along each spatial dimension).
+            """params: is a dictionary containing simulation parameters. One of the parameters is v0 such that the velocity field is v0 times the polarization field.
+            coarseGrainingSpecification: is a dictionary containing the coarse graining parameters used. It contains 'sigma' (the standard deviation of the Gaussian kernel used for coarse-graining) in units of pixels and 'N_grid' (the number of grid points along each spatial dimension).
             rhos is a 3D numpy array of shape (n_frames, N_grid, N_grid) representing the coarse-grained density field over time.
             ps is a 4D numpy array of shape (n_frames, N_grid, N_grid, 2) representing the coarse-grained polarization field over time.
             grid_x and grid_y are 1D numpy arrays of length N_grid representing the x and y coordinates of the coarse-graining grid points, respectively.
             shapeMasks is a 3D numpy array of shape (n_frames, N_grid, N_grid) where each point is True if it lies within the shape boundary at that frame, and False otherwise.
             denominators is a 3D numpy array of shape (n_frames, N_grid, N_grid) which is shapeMasks coarse-grained and can be possibly used for correcting fields near the edges of the domain.
+            normalizedRho: rhos divided by denominators to correct for edge effects, with values set to NaN where denominators is below a certain threshold.
             """,
             'params': self.params,
             'coarseGrainingSpecification': self.coarseGrainingSpecification,
@@ -176,6 +177,7 @@ class CoarseGrainer:
         np.save(self.folder / "rhos.npy", self.rho)
         np.save(self.folder / "ps.npy", self.p)
         np.save(self.folder / "normalizedRho.npy", self.normalizedRho)
+        np.save(self.folder / "denominators.npy", self.denominators)
         np.save(self.folder / "shapes.npy", self.shapes)
         
         print(f"Data saved to {self.folder}")

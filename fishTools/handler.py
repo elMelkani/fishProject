@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Union, Dict, Any
 import numpy as np
-from .printing import *
+# from .printing import *
 import os
 import pandas as pd
 import re
@@ -77,6 +77,8 @@ class VideoHandler:
         # contourPoints = contourPoints[:, ::-1, :] #reverse the order of points to make it counter-clockwise
         shapes = []
         for contour in contourPoints:
+            if contour is None:
+                continue
             shapes.append(Polygon(contour))
         shapeObject = shapeAnalysis(shapes = np.array(shapes), correlationData = None, analysisDictionary = None, dt = 1.0/60)
         whereToSaveAnalysis =  str(whereToSaveAnalysis) + "/" #we use it as a string in other places

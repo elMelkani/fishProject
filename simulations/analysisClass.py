@@ -3,7 +3,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import fft, signal
-import plotly.graph_objects as go
+# import plotly.graph_objects as go
 from shapely.geometry import Point
 # from tqdm import tqdm
 
@@ -537,9 +537,9 @@ class shapeAnalysis:
         # plt.suptitle(f"Power function {latex_expr} where <R> = {self.meanRadius:.2f}")
         plt.suptitle(f"Power function $C_n(0) = \\langle \\Delta_n(\\tau)\\Delta^*_n(\\tau) \\rangle_\\tau${self.characteristicString}")
         plt.loglog(qArray, amps, label = "Equal time correlation ±1 Std Dev", color='black')
-        coef1, power1 = fitPowerLawLinear(qArray[5:30], amps[5:30])
+        coef1, power1 = fitPowerLawLinear(qArray[5:25], amps[5:25])
         plt.loglog(qArray, coef1 * qArray**(power1), label = rf"{coef1:.1e}$n^{{{power1:.1f}}}$", linestyle='--', color='r')
-        coef2, power2 = fitPowerLaw(qArray[30:], amps[30:])
+        coef2, power2 = fitPowerLaw(qArray[25:], amps[25:])
         ax.plot(qArray, coef2 * qArray**(power2), label = rf"{coef2:.1e}$n^{{{power2:.1f}}}$", linestyle='--', color='g')
 
         plt.legend()

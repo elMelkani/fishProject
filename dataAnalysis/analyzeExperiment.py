@@ -117,15 +117,18 @@ def doFit(shapeObject, whereToSave, mode = 'doubleExp'):
     print(f"Saved fit data to {whereToSave}.")
 
 particular = {'Year': 2022, 'Month': "March", 'Day': 1, 'Number': 13, 'Version': 1}
-doForAll = True # Set to False to only do the particular one
+particular = {'Year': 2026}
+doForAll = False # Set to False to only do the particular one
 mode = 'normalizedSingleExp' #Options: 'doubleExp', 'normalizedDoubleExp', 'singleExp', 'normalizedSingleExp'
 whichContour = 'raw_contours' # Options: 'raw', 'backgrounded', 'raw_contours'
 whichCSV = 'vortices' # Options: 'topological', 'vortices'
 
 df = pd.read_csv(os.path.join(SHARED_PATH, f"Maxime/csv_files/{whichCSV}.csv"), sep=';')
+df = pd.read_csv(os.path.join(SHARED_PATH, f"Abhijeet/csv_files/vorticesAbhijeetToUse.csv"), sep=';')
 for ind, row in df.iterrows():
     if not doForAll:
-        if not (row['Year'] == particular['Year'] and row['Month'] == particular['Month'] and row['Day'] == particular['Day'] and row['Number'] == particular['Number'] and row['Version'] == particular['Version']):
+        # if not (row['Year'] == particular['Year'] and row['Month'] == particular['Month'] and row['Day'] == particular['Day'] and row['Number'] == particular['Number'] and row['Version'] == particular['Version']):
+        if not (row['Year'] == particular['Year']):
             continue
     print(f"Working on row {ind}: {row['Day']} {row['Month']} {row['Year']} and video {row['Number']} version {row['Version']}")
     if not row['Contours'] == 1: 
@@ -140,12 +143,12 @@ for ind, row in df.iterrows():
     shapeObject, whereToSave = eventX.getShapeObject(whichContour)
     if shapeObject is None:
         continue
-    shapeObject.GSD = row['GSD'] # gsd = 0.01m per pixel
+    shapeObject.GSD = float(row['GSD']) # gsd = 0.01m per pixel
     shapeObject.isClockwise = isClockwise # True means clockwise, False means counter-clockwise
     shapeObject.characteristicString = f" [$\\langle r_0 \\rangle = {shapeObject.meanRadius * shapeObject.GSD:.2f}$ m, $T = {int(shapeObject.tSequence[-1])}$ s]"
     shapeObject.flockSpeed = 0.25# 0.25 m/s
     done = doAllAnalysis(shapeObject, whereToSave)
-    if done == 1 and False:
+    if done == 1:
         doFit(shapeObject, whereToSave, mode)
         pass
 

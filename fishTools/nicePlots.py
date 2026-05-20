@@ -7,7 +7,7 @@ import seaborn as sns
 import numpy as np
 import matplotlib.colors as mcolors
 from cycler import cycler
-from IPython.display import display_html, HTML
+# from IPython.display import display_html, HTML
 from pathlib import Path
 
 # --------------------------------------------------------------
@@ -162,31 +162,31 @@ def set_default_colors(name='francois'):
 
 
 
-def display_single_colormap(name):
+# def display_single_colormap(name):
 
-    cmap = plt.get_cmap(name)
-    n=256
-    height, width = 30, 300
-    colors = [plt.cm.colors.to_hex(cmap(i / (n - 1))) for i in range(n)]
-    gradient = ", ".join(colors)
-    html = f"""
-    <div style="font-family:monospace; font-weight:bold; color:#D3D3D3; margin-bottom:0px;">
-        {name}
-    </div>
-    <div style="background: linear-gradient(to right, {gradient});
-                width:{width}px; height:{height}px; border:1px solid #333;">
-    </div>
-    """
-    display_html(HTML(html))
+#     cmap = plt.get_cmap(name)
+#     n=256
+#     height, width = 30, 300
+#     colors = [plt.cm.colors.to_hex(cmap(i / (n - 1))) for i in range(n)]
+#     gradient = ", ".join(colors)
+#     html = f"""
+#     <div style="font-family:monospace; font-weight:bold; color:#D3D3D3; margin-bottom:0px;">
+#         {name}
+#     </div>
+#     <div style="background: linear-gradient(to right, {gradient});
+#                 width:{width}px; height:{height}px; border:1px solid #333;">
+#     </div>
+#     """
+#     display_html(HTML(html))
 
 
 
-def display_all_possible_colormaps():
-    cats = get_cmap_categories()
-    for cat, cmaps in cats.items():
-        display_html(HTML(f"<div style='font-size:20px; font-weight:bold; color:#ffffff;'>====== {cat} ======</div>"))
-        for name in cmaps:
-            display_single_colormap(name)
+# def display_all_possible_colormaps():
+#     cats = get_cmap_categories()
+#     for cat, cmaps in cats.items():
+#         display_html(HTML(f"<div style='font-size:20px; font-weight:bold; color:#ffffff;'>====== {cat} ======</div>"))
+#         for name in cmaps:
+#             display_single_colormap(name)
 
 
 

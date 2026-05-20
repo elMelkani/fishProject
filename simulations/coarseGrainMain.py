@@ -47,7 +47,7 @@ df = pd.read_csv(f'{folder}/analysesManual.csv', sep=',')
 fileNamePrefix = ""
 
 coarseGrainingSpecification = {
-    'sigma': 6.0,
+    'sigma': 4.0,
     'N_grid': 200, # 200 for 20k fish with 282 size; 25jan19 has 190 L so let's do 100
     'densityThreshold': 1e-4,
     'normalizationThreshold': 0.15
@@ -55,7 +55,7 @@ coarseGrainingSpecification = {
 masterSavePath = Path(SHARED_PATH) / "Abhijeet" / "coarseGrained"
 createFolder(f'{masterSavePath}/coarse_{newF}')
 
-seeds = np.arange(0,12)
+seeds = np.arange(12)
 
 if __name__ == '__main__':
     with Pool(processes = nProcesses) as pool: # Create a pool of processes
