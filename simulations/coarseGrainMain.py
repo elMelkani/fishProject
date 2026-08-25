@@ -29,7 +29,7 @@ def launchCoarseGrain(seed):
     cg.coarseGrainingSpecification['iterationsSkippedInDataLoading'] = startIter
     cg.coarseGrainingSpecification['whichSimulation'] = f"{folder}"
     cg.coarseGrainingSpecification['seedNumber'] = seed
-    cg.save_results(f'{masterSavePath}/coarse_{newF}')
+    cg.save_results(whereToSave)
 
     return 1
 
@@ -40,20 +40,21 @@ else:
     numRealizations = 12
     nProcesses = min(numRealizations, 25)
 
-newF = 'may14_26mar27'
+newF = '26jan19'
 folder = Path(REPO_PATH) / "simulations" / "saves" / newF
 params = loadDictFromCSV(f"{folder}/params.csv")
 df = pd.read_csv(f'{folder}/analysesManual.csv', sep=',')
 fileNamePrefix = ""
 
 coarseGrainingSpecification = {
-    'sigma': 4.0,
-    'N_grid': 200, # 200 for 20k fish with 282 size; 25jan19 has 190 L so let's do 100
+    'sigma': 2.0,
+    'N_grid': 450, # 200 for 20k fish with 282 size; 25jan19 has 190 L so let's do 100; 26jan19 has L = 550 so lets do N = 450
     'densityThreshold': 1e-4,
     'normalizationThreshold': 0.15
 }
 masterSavePath = Path(SHARED_PATH) / "Abhijeet" / "coarseGrained"
-createFolder(f'{masterSavePath}/coarse_{newF}')
+whereToSave = f'{masterSavePath}/coarse_{newF}_sigma2'
+createFolder(whereToSave)
 
 seeds = np.arange(12)
 

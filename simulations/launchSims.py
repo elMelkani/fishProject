@@ -51,7 +51,7 @@ else:
     numRealizations = 12
     nProcesses = min(numRealizations, 25)
 
-N, iterations = 12000, 8000
+N, iterations = 20000, 10000
 print(f"N: {N} & iters: {iterations}")
 
 # params = {
@@ -78,13 +78,13 @@ params = {
     "sigma": 0.2, #strength of noise
     "alpha": np.pi*230/180, #field of perception
     "omega": np.pi*6/180, #max turning speed in radians per unit time
-    "L": 400,
+    "L": 800,
     "N": N,
     "iterations": iterations,
     "alphaParameter": 0.3
 }
 
-newF = '26may20'
+newF = '26jun1'
 folder = os.path.join(REPO_PATH, f"simulations/saves/{newF}/")
 createFolder(folder) #makes folder only if it does not already exist
 fileName = ""
